@@ -55,7 +55,7 @@
       display: none;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       width: 100%;
     }
     #topBar {
@@ -69,6 +69,35 @@
       border-radius: 20px;
       font-size: 0.92rem;
     }
+    #seatBar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .seat {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 14px;
+      background: #16213e;
+      font-size: 0.8rem;
+      opacity: 0.4;
+      border: 2px solid transparent;
+    }
+    .seat.online { opacity: 1; }
+    .seat.active-turn { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.6); }
+    .seat-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot-red    { background: #e74c3c; }
+    .dot-green  { background: #2ecc71; }
+    .dot-yellow { background: #f1c40f; }
+    .dot-blue   { background: #3498db; }
+
     #board {
       display: grid;
       grid-template-columns: repeat(15, 1fr);
@@ -105,6 +134,9 @@
     .red .star-mark, .green .star-mark, .blue .star-mark {
       color: #fff;
     }
+    .yellow .star-mark {
+      color: #333;
+    }
     .center .star-mark {
       color: #f1c40f;
       opacity: 0.85;
@@ -119,13 +151,14 @@
       position: absolute;
       z-index: 2;
     }
-    .token.red-token   { background: #c0392b; }
-    .token.green-token { background: #27ae60; }
+    .token.red-token    { background: #c0392b; }
+    .token.green-token  { background: #27ae60; }
+    .token.yellow-token { background: #d4ac0d; }
+    .token.blue-token   { background: #2471a3; }
 
-    /* Highlight tokens that can be clicked this turn */
     .token.movable {
       border-color: #fff;
-      box-shadow: 0 0 0 3px #f1c40f, 0 0 10px #fff;
+      box-shadow: 0 0 0 2px #111, 0 0 0 4px #ffeb3b, 0 0 12px #fff;
       cursor: pointer;
       z-index: 5;
       animation: pulse 0.8s infinite alternate;
@@ -135,7 +168,7 @@
       to   { transform: scale(1.16); }
     }
 
-    /* Shrink and arrange tokens side-by-side if multiple share a square */
+    /* Shrink tokens when multiple share one cell */
     .cell.multi {
       flex-wrap: wrap;
       gap: 1px;
@@ -146,6 +179,10 @@
       width: 44%;
       height: 44%;
       border-width: 1px;
+    }
+    .cell.crowded .token {
+      width: 30%;
+      height: 30%;
     }
 
     #controls {
@@ -183,7 +220,7 @@
 
   <div id="homeScreen">
     <h1>Online Ludo</h1>
-    <p>Play live against other players.</p>
+    <p>Play live with 2 to 4 players.</p>
     <button id="goLobbyBtn">Enter Lobby</button>
   </div>
 
@@ -194,9 +231,9 @@
 
     <label for="entryFee">Match Fee (KES)</label>
     <select id="entryFee">
-      <option value="50">KES 50 (Win KES 90)</option>
-      <option value="100">KES 100 (Win KES 180)</option>
-      <option value="200">KES 200 (Win KES 360)</option>
+      <option value="50">KES 50 per player</option>
+      <option value="100">KES 100 per player</option>
+      <option value="200">KES 200 per player</option>
     </select>
 
     <button id="joinBtn">Join Match</button>
@@ -206,8 +243,16 @@
     <div id="topBar">
       <span id="roleBadge">Connecting...</span>
       <span>|</span>
-      <span id="potBadge">Match Fee: KES 50</span>
+      <span id="potBadge">Fee: KES 50</span>
     </div>
+
+    <div id="seatBar">
+      <div class="seat" id="seat-Red"><span class="seat-dot dot-red"></span>Red</div>
+      <div class="seat" id="seat-Green"><span class="seat-dot dot-green"></span>Green</div>
+      <div class="seat" id="seat-Yellow"><span class="seat-dot dot-yellow"></span>Yellow</div>
+      <div class="seat" id="seat-Blue"><span class="seat-dot dot-blue"></span>Blue</div>
+    </div>
+
     <div id="board"></div>
 
     <div id="controls">
@@ -227,6 +272,7 @@
     const socket = io();
     let myColor = null;
     let myName = '';
+    let selectedFee = 50;
 
     const homeScreen = document.getElementById('homeScreen');
     const lobbyScreen = document.getElementById('lobbyScreen');
@@ -237,6 +283,8 @@
     const rollBtn = document.getElementById('rollBtn');
     const roleBadge = document.getElementById('roleBadge');
     const potBadge = document.getElementById('potBadge');
+
+    const COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 
     const mainPath = [
       [6,1],[6,2],[6,3],[6,4],[6,5],
@@ -253,30 +301,56 @@
       [7,0],[6,0]
     ];
 
-    const redPath = [
-      ...mainPath.slice(0, 51),
-      [7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]
-    ];
-
-    const greenPath = [
-      ...mainPath.slice(13),
-      ...mainPath.slice(0, 12),
-      [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]
-    ];
-
-    // 4 resting spots inside each yard
-    const yardSpots = {
-      Red:   [[1,1], [1,4], [4,1], [4,4]],
-      Green: [[1,10], [1,13], [4,10], [4,13]]
+    const PATHS = {
+      Red: [
+        ...mainPath.slice(0, 51),
+        [7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]
+      ],
+      Green: [
+        ...mainPath.slice(13),
+        ...mainPath.slice(0, 12),
+        [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]
+      ],
+      Yellow: [
+        ...mainPath.slice(26),
+        ...mainPath.slice(0, 25),
+        [7,13],[7,12],[7,11],[7,10],[7,9],[7,8],[7,7]
+      ],
+      Blue: [
+        ...mainPath.slice(39),
+        ...mainPath.slice(0, 38),
+        [13,7],[12,7],[11,7],[10,7],[9,7],[8,7],[7,7]
+      ]
     };
 
-    // Safe squares (4 colored start squares + 4 gray star squares)
+    const YARD_SPOTS = {
+      Red:    [[1,1], [1,4], [4,1], [4,4]],
+      Green:  [[1,10], [1,13], [4,10], [4,13]],
+      Yellow: [[10,10], [10,13], [13,10], [13,13]],
+      Blue:   [[10,1], [10,4], [13,1], [13,4]]
+    };
+
     const startSafe = new Set(['6-1', '1-8', '8-13', '13-6']);
     const graySafe  = new Set(['2-6', '6-12', '12-8', '8-2']);
 
     function updateRoleBadge() {
       const label = myColor || '...';
       roleBadge.textContent = myName ? `${myName} (${label})` : `You are: ${label}`;
+    }
+
+    function updatePotBadge(activeCount) {
+      const count = Math.max(2, activeCount || 0);
+      potBadge.textContent = `Fee: KES ${selectedFee} • Pot: KES ${selectedFee * count}`;
+    }
+
+    function updateSeatBar(state) {
+      const activeSet = new Set(state.activeColors || []);
+      COLORS.forEach((color) => {
+        const seat = document.getElementById(`seat-${color}`);
+        if (!seat) return;
+        seat.classList.toggle('online', activeSet.has(color));
+        seat.classList.toggle('active-turn', !state.gameOver && state.currentTurn === color);
+      });
     }
 
     function drawBoard() {
@@ -338,13 +412,16 @@
 
     function renderTokens(state) {
       document.querySelectorAll('.token').forEach((el) => el.remove());
-      document.querySelectorAll('.cell.multi').forEach((el) => el.classList.remove('multi'));
+      document.querySelectorAll('.cell.multi, .cell.crowded').forEach((el) => {
+        el.classList.remove('multi', 'crowded');
+      });
 
-      ['Red', 'Green'].forEach((color) => {
-        const path = color === 'Red' ? redPath : greenPath;
+      COLORS.forEach((color) => {
+        const path = PATHS[color];
+        const list = state.tokens[color] || [];
 
-        state.tokens[color].forEach((pos, idx) => {
-          const coords = pos === -1 ? yardSpots[color][idx] : path[pos];
+        list.forEach((pos, idx) => {
+          const coords = pos === -1 ? YARD_SPOTS[color][idx] : path[pos];
           const cell = document.getElementById(`cell-${coords[0]}-${coords[1]}`);
           if (!cell) return;
 
@@ -369,11 +446,10 @@
         });
       });
 
-      // Shrink tokens if 2 or more share the same cell (e.g. on a safe square or finish)
       document.querySelectorAll('.cell').forEach((cell) => {
-        if (cell.querySelectorAll('.token').length > 1) {
-          cell.classList.add('multi');
-        }
+        const count = cell.querySelectorAll('.token').length;
+        if (count > 1) cell.classList.add('multi');
+        if (count > 4) cell.classList.add('crowded');
       });
     }
 
@@ -385,9 +461,10 @@
     socket.on('stateUpdate', (state) => {
       if (!document.getElementById('cell-0-0')) drawBoard();
       renderTokens(state);
+      updateSeatBar(state);
+      updatePotBadge((state.activeColors || []).length);
       diceBox.textContent = state.lastRoll;
       turnInfo.textContent = state.message;
-      // Only enable Roll Dice on your turn when no token pick is pending
       rollBtn.disabled =
         state.gameOver ||
         myColor !== state.currentTurn ||
@@ -401,9 +478,8 @@
 
     document.getElementById('joinBtn').addEventListener('click', () => {
       myName = document.getElementById('playerName').value.trim() || 'Player';
-      const fee = document.getElementById('entryFee').value;
+      selectedFee = Number(document.getElementById('entryFee').value) || 50;
       updateRoleBadge();
-      potBadge.textContent = `Match Fee: KES ${fee}`;
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
       drawBoard();
