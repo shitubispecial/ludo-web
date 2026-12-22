@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Online Ludo</title>
   <style>
+    * { box-sizing: border-box; }
     body {
       font-family: Arial, sans-serif;
       background: #1a1a2e;
@@ -15,16 +16,18 @@
       justify-content: center;
       min-height: 100vh;
       margin: 0;
+      padding: 12px;
     }
     #homeScreen, #lobbyScreen {
       text-align: center;
       background: #16213e;
-      padding: 30px 40px;
+      padding: 28px 32px;
       border-radius: 12px;
       box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      max-width: 94vw;
     }
     #lobbyScreen { display: none; }
-    h1 { font-size: 2.3rem; margin-bottom: 10px; }
+    h1 { font-size: 2.1rem; margin: 0 0 10px; }
     input, select {
       padding: 10px 14px;
       font-size: 1rem;
@@ -37,8 +40,8 @@
       margin-right: auto;
     }
     button {
-      padding: 12px 24px;
-      font-size: 1.1rem;
+      padding: 12px 22px;
+      font-size: 1.05rem;
       background: #e94560;
       color: white;
       border: none;
@@ -53,31 +56,34 @@
       flex-direction: column;
       align-items: center;
       gap: 12px;
+      width: 100%;
     }
     #topBar {
       display: flex;
-      gap: 15px;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
       align-items: center;
       background: #16213e;
-      padding: 8px 18px;
+      padding: 8px 16px;
       border-radius: 20px;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
     #board {
       display: grid;
-      grid-template-columns: repeat(15, 32px);
-      grid-template-rows: repeat(15, 32px);
+      grid-template-columns: repeat(15, 1fr);
+      grid-template-rows: repeat(15, 1fr);
+      width: min(94vw, 480px);
+      height: min(94vw, 480px);
       background: #fff;
       border: 4px solid #333;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
     .cell {
       border: 1px solid #ccc;
-      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
       position: relative;
     }
     .red    { background: #e74c3c; }
@@ -85,35 +91,86 @@
     .yellow { background: #f1c40f; }
     .blue   { background: #3498db; }
     .white  { background: #ffffff; }
+    .safe   { background: #dfe6e9; }
     .center { background: #2c3e50; color: white; font-weight: bold; }
 
+    .star-mark {
+      position: absolute;
+      pointer-events: none;
+      font-size: clamp(9px, 2.8vw, 15px);
+      color: #444;
+      z-index: 1;
+      opacity: 0.75;
+    }
+    .red .star-mark, .green .star-mark, .blue .star-mark {
+      color: #fff;
+    }
+    .center .star-mark {
+      color: #f1c40f;
+      opacity: 0.85;
+    }
+
     .token {
-      width: 22px;
-      height: 22px;
+      width: 72%;
+      height: 72%;
       border-radius: 50%;
       border: 2px solid #222;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.45);
       position: absolute;
       z-index: 2;
     }
     .token.red-token   { background: #c0392b; }
     .token.green-token { background: #27ae60; }
 
+    /* Highlight tokens that can be clicked this turn */
+    .token.movable {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px #f1c40f, 0 0 10px #fff;
+      cursor: pointer;
+      z-index: 5;
+      animation: pulse 0.8s infinite alternate;
+    }
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to   { transform: scale(1.16); }
+    }
+
+    /* Shrink and arrange tokens side-by-side if multiple share a square */
+    .cell.multi {
+      flex-wrap: wrap;
+      gap: 1px;
+      padding: 1px;
+    }
+    .cell.multi .token {
+      position: static;
+      width: 44%;
+      height: 44%;
+      border-width: 1px;
+    }
+
     #controls {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       align-items: center;
-      gap: 20px;
+      gap: 14px;
       background: #16213e;
-      padding: 12px 24px;
+      padding: 12px 20px;
       border-radius: 10px;
+      width: min(94vw, 480px);
     }
-    #turnInfo { font-size: 1.1rem; font-weight: bold; min-width: 180px; }
+    #turnInfo {
+      font-size: 0.98rem;
+      font-weight: bold;
+      text-align: center;
+      flex: 1 1 100%;
+    }
     #diceBox {
-      width: 48px;
-      height: 48px;
+      width: 46px;
+      height: 46px;
       background: #fff;
       color: #111;
-      font-size: 1.6rem;
+      font-size: 1.5rem;
       font-weight: bold;
       border-radius: 8px;
       display: flex;
@@ -124,14 +181,12 @@
 </head>
 <body>
 
-  <!-- 1. Home Screen -->
   <div id="homeScreen">
     <h1>Online Ludo</h1>
     <p>Play live against other players.</p>
     <button id="goLobbyBtn">Enter Lobby</button>
   </div>
 
-  <!-- 2. Lobby Screen -->
   <div id="lobbyScreen">
     <h2>Game Lobby</h2>
     <label for="playerName">Your Name</label>
@@ -147,7 +202,6 @@
     <button id="joinBtn">Join Match</button>
   </div>
 
-  <!-- 3. Game Screen -->
   <div id="gameScreen">
     <div id="topBar">
       <span id="roleBadge">Connecting...</span>
@@ -157,7 +211,7 @@
     <div id="board"></div>
 
     <div id="controls">
-      <div id="turnInfo">Turn: Red</div>
+      <div id="turnInfo">Turn: Red (Roll Dice)</div>
       <div id="diceBox">-</div>
       <button id="rollBtn">Roll Dice</button>
     </div>
@@ -172,6 +226,7 @@
   <script>
     const socket = io();
     let myColor = null;
+    let myName = '';
 
     const homeScreen = document.getElementById('homeScreen');
     const lobbyScreen = document.getElementById('lobbyScreen');
@@ -209,6 +264,21 @@
       [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]
     ];
 
+    // 4 resting spots inside each yard
+    const yardSpots = {
+      Red:   [[1,1], [1,4], [4,1], [4,4]],
+      Green: [[1,10], [1,13], [4,10], [4,13]]
+    };
+
+    // Safe squares (4 colored start squares + 4 gray star squares)
+    const startSafe = new Set(['6-1', '1-8', '8-13', '13-6']);
+    const graySafe  = new Set(['2-6', '6-12', '12-8', '8-2']);
+
+    function updateRoleBadge() {
+      const label = myColor || '...';
+      roleBadge.textContent = myName ? `${myName} (${label})` : `You are: ${label}`;
+    }
+
     function drawBoard() {
       board.innerHTML = '';
       for (let r = 0; r < 15; r++) {
@@ -216,6 +286,7 @@
           const cell = document.createElement('div');
           cell.classList.add('cell');
           cell.id = `cell-${r}-${c}`;
+          const key = `${r}-${c}`;
 
           if (r < 6 && c < 6) {
             cell.classList.add('red');
@@ -231,7 +302,9 @@
             if (r >= 10 && r <= 13 && c >= 10 && c <= 13) cell.classList.add('white');
           } else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
             cell.classList.add('center');
-            if (r === 7 && c === 7) cell.textContent = '★';
+            if (r === 7 && c === 7) {
+              cell.innerHTML = '<span class="star-mark">★</span>';
+            }
           } else if (r === 7 && c >= 1 && c <= 5) {
             cell.classList.add('red');
           } else if (c === 7 && r >= 1 && r <= 5) {
@@ -240,16 +313,22 @@
             cell.classList.add('blue');
           } else if (r === 7 && c >= 9 && c <= 13) {
             cell.classList.add('yellow');
-          } else if (r === 6 && c === 1) {
+          } else if (key === '6-1') {
             cell.classList.add('red');
-          } else if (r === 1 && c === 8) {
+          } else if (key === '1-8') {
             cell.classList.add('green');
-          } else if (r === 13 && c === 6) {
+          } else if (key === '13-6') {
             cell.classList.add('blue');
-          } else if (r === 8 && c === 13) {
+          } else if (key === '8-13') {
             cell.classList.add('yellow');
+          } else if (graySafe.has(key)) {
+            cell.classList.add('safe');
           } else {
             cell.classList.add('white');
+          }
+
+          if (startSafe.has(key) || graySafe.has(key)) {
+            cell.innerHTML = '<span class="star-mark">☆</span>';
           }
 
           board.appendChild(cell);
@@ -257,31 +336,62 @@
       }
     }
 
-    function renderTokens(pos) {
-      document.querySelectorAll('.token').forEach(el => el.remove());
+    function renderTokens(state) {
+      document.querySelectorAll('.token').forEach((el) => el.remove());
+      document.querySelectorAll('.cell.multi').forEach((el) => el.classList.remove('multi'));
 
-      const redCell = pos.Red === -1 ? [2, 2] : redPath[pos.Red];
-      const redToken = document.createElement('div');
-      redToken.className = 'token red-token';
-      document.getElementById(`cell-${redCell[0]}-${redCell[1]}`).appendChild(redToken);
+      ['Red', 'Green'].forEach((color) => {
+        const path = color === 'Red' ? redPath : greenPath;
 
-      const greenCell = pos.Green === -1 ? [2, 12] : greenPath[pos.Green];
-      const greenToken = document.createElement('div');
-      greenToken.className = 'token green-token';
-      document.getElementById(`cell-${greenCell[0]}-${greenCell[1]}`).appendChild(greenToken);
+        state.tokens[color].forEach((pos, idx) => {
+          const coords = pos === -1 ? yardSpots[color][idx] : path[pos];
+          const cell = document.getElementById(`cell-${coords[0]}-${coords[1]}`);
+          if (!cell) return;
+
+          const token = document.createElement('div');
+          token.className = `token ${color.toLowerCase()}-token`;
+
+          const isMovable =
+            !state.gameOver &&
+            myColor === color &&
+            state.currentTurn === color &&
+            state.pendingRoll !== null &&
+            state.movableIndices.includes(idx);
+
+          if (isMovable) {
+            token.classList.add('movable');
+            token.addEventListener('click', () => {
+              socket.emit('moveToken', idx);
+            });
+          }
+
+          cell.appendChild(token);
+        });
+      });
+
+      // Shrink tokens if 2 or more share the same cell (e.g. on a safe square or finish)
+      document.querySelectorAll('.cell').forEach((cell) => {
+        if (cell.querySelectorAll('.token').length > 1) {
+          cell.classList.add('multi');
+        }
+      });
     }
 
     socket.on('assigned', ({ color }) => {
       myColor = color;
-      roleBadge.textContent = `You are: ${color}`;
+      updateRoleBadge();
     });
 
     socket.on('stateUpdate', (state) => {
       if (!document.getElementById('cell-0-0')) drawBoard();
-      renderTokens(state.pos);
+      renderTokens(state);
       diceBox.textContent = state.lastRoll;
       turnInfo.textContent = state.message;
-      rollBtn.disabled = state.gameOver || myColor !== state.currentTurn;
+      // Only enable Roll Dice on your turn when no token pick is pending
+      rollBtn.disabled =
+        state.gameOver ||
+        myColor !== state.currentTurn ||
+        state.pendingRoll !== null;
     });
 
     document.getElementById('goLobbyBtn').addEventListener('click', () => {
@@ -290,9 +400,9 @@
     });
 
     document.getElementById('joinBtn').addEventListener('click', () => {
-      const name = document.getElementById('playerName').value.trim() || 'Player';
+      myName = document.getElementById('playerName').value.trim() || 'Player';
       const fee = document.getElementById('entryFee').value;
-      roleBadge.textContent = `${name} (${myColor || '...'})`;
+      updateRoleBadge();
       potBadge.textContent = `Match Fee: KES ${fee}`;
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
