@@ -643,6 +643,46 @@
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
 
+    #cornerLabels {
+      position: absolute;
+      inset: 4px;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .corner-slot {
+      position: absolute;
+      width: 40%;
+      height: 6.6667%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+    .corner-slot.pos-tl { top: 0; left: 0; }
+    .corner-slot.pos-tr { top: 0; right: 0; }
+    .corner-slot.pos-bl { bottom: 0; left: 0; }
+    .corner-slot.pos-br { bottom: 0; right: 0; }
+    .corner-pill {
+      max-width: 100%;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-size: clamp(9px, 2.2vw, 11px);
+      font-weight: bold;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.2px;
+    }
+    .corner-pill.is-me {
+      background: #0f172a;
+      color: #f1c40f;
+      border: 1px solid #f1c40f;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+
     #countdownOverlay {
       display: none;
       position: absolute;
@@ -1021,6 +1061,7 @@
 
     <div class="board-wrap">
       <div id="board"></div>
+      <div id="cornerLabels" aria-hidden="true"></div>
       <div id="countdownOverlay" aria-live="assertive">
         <div id="countdownLabel">GAME READY!</div>
         <div id="countdownNumber">3</div>
@@ -1065,6 +1106,14 @@
     const TURN_DURATION_MS = 15000;
     const ALL_COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 
+    // Maps visual corner positions when the viewer's own box is placed in the bottom-left (bl)
+    const CORNER_ORDER = {
+      Blue:   { tl: 'Red',    tr: 'Green',  br: 'Yellow', bl: 'Blue' },
+      Yellow: { tl: 'Blue',   tr: 'Red',    br: 'Green',  bl: 'Yellow' },
+      Green:  { tl: 'Yellow', tr: 'Blue',   br: 'Red',    bl: 'Green' },
+      Red:    { tl: 'Green',  tr: 'Yellow', br: 'Blue',   bl: 'Red' }
+    };
+
     const lobbyScreen = document.getElementById('lobbyScreen');
     const gameScreen = document.getElementById('gameScreen');
     const tabHome = document.getElementById('tabHome');
@@ -1093,6 +1142,7 @@
     const gameSoundBtn = document.getElementById('gameSoundBtn');
 
     const board = document.getElementById('board');
+    const cornerLabels = document.getElementById('cornerLabels');
     const countdownOverlay = document.getElementById('countdownOverlay');
     const countdownLabel = document.getElementById('countdownLabel');
     const countdownNumber = document.getElementById('countdownNumber');
@@ -1112,6 +1162,44 @@
     const live4Badge = document.getElementById('live4Badge');
     const cta2Text = document.getElementById('cta2Text');
     const cta4Text = document.getElementById('cta4Text');
+
+    // Returns logical [r, c] for each visual [vr, vc] cell so myColor always sits in the bottom-left
+    function getLogicalFromVisual(vr, vc) {
+      switch (myColor) {
+        case 'Red':    return [vc, 14 - vr];      // Rotate 270° clockwise (90° counter-clockwise)
+        case 'Green':  return [14 - vr, 14 - vc]; // Rotate 180°
+        case 'Yellow': return [14 - vc, vr];      // Rotate 90° clockwise
+        case 'Blue':
+        default:       return [vr, vc];           // Already bottom-left
+      }
+    }
+
+    function renderCornerLabels(state) {
+      cornerLabels.innerHTML = '';
+      const map = CORNER_ORDER[myColor] || CORNER_ORDER.Blue;
+      const allowedSet = new Set((state && state.colors) || (myMode === 4 ? ALL_COLORS : ['Red', 'Yellow']));
+      const names = (state && state.playerNames) || {};
+
+      ['tl', 'tr', 'br', 'bl'].forEach((pos) => {
+        const color = map[pos];
+        if (!allowedSet.has(color)) return;
+
+        const slot = document.createElement('div');
+        slot.className = `corner-slot pos-${pos}`;
+
+        const pill = document.createElement('span');
+        const isMe = color === myColor;
+        pill.className = isMe ? 'corner-pill is-me' : 'corner-pill';
+        if (isMe) {
+          pill.textContent = names[color] ? `${names[color]} (You)` : 'You';
+        } else {
+          pill.textContent = names[color] || 'Waiting...';
+        }
+
+        slot.appendChild(pill);
+        cornerLabels.appendChild(slot);
+      });
+    }
 
     /* ---------- Built-in Sound Effects (Web Audio API) ---------- */
     let audioCtx = null;
@@ -1630,14 +1718,17 @@
           'active-turn',
           Boolean(state.started) && !state.countdownDeadline && !state.gameOver && activeSet.size >= 2 && state.currentTurn === color
         );
-        label.textContent = names[color] ? `${color} (${names[color]})` : color;
+        const base = names[color] ? `${color} (${names[color]})` : color;
+        label.textContent = color === myColor ? `${base} • You` : base;
       });
     }
 
+    // Draws visual grid rows/cols while keeping each cell ID bound to its logical [r, c]
     function drawBoard() {
       board.innerHTML = '';
-      for (let r = 0; r < 15; r++) {
-        for (let c = 0; c < 15; c++) {
+      for (let vr = 0; vr < 15; vr++) {
+        for (let vc = 0; vc < 15; vc++) {
+          const [r, c] = getLogicalFromVisual(vr, vc);
           const cell = document.createElement('div');
           cell.classList.add('cell');
           cell.id = `cell-${r}-${c}`;
@@ -1782,6 +1873,10 @@
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
       drawBoard();
+      renderCornerLabels({
+        colors: mode === 4 ? ALL_COLORS : ['Red', 'Yellow'],
+        playerNames: { [color]: name }
+      });
     });
 
     socket.on('matchStarted', ({ roomId, startSeq }) => {
@@ -1812,6 +1907,7 @@
 
       updateTimerUI();
       renderTokens(state);
+      renderCornerLabels(state);
       updateSeatBar(state);
 
       const activeCount = (state.activeColors || []).length;
@@ -1852,6 +1948,7 @@
       currentStartSeq = 0;
       lastCountdownTickKey = null;
       lastGoSeq = 0;
+      cornerLabels.innerHTML = '';
       hideCountdownOverlay();
       updateTimerUI();
       gameScreen.style.display = 'none';
