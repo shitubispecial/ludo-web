@@ -181,7 +181,7 @@
       background: #0f1a33;
       padding: 10px 12px;
       border-radius: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       border: 1px solid rgba(255,255,255,0.06);
     }
     .instant-name-bar label {
@@ -192,6 +192,84 @@
       font-weight: bold;
       white-space: nowrap;
     }
+
+    .mode-filter-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .filter-pill {
+      padding: 8px 6px;
+      font-size: 0.82rem;
+      font-weight: bold;
+      border-radius: 8px;
+      background: #0f1a33;
+      color: #94a3b8;
+      border: 2px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-pill:hover { color: #e2e8f0; border-color: rgba(255,255,255,0.2); }
+    .filter-pill.active {
+      background: rgba(233, 69, 96, 0.18);
+      border-color: #e94560;
+      color: #fff;
+    }
+
+    .host-bar {
+      background: #0f1a33;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .host-bar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .host-bar-label {
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      font-weight: bold;
+    }
+    #hostFeeSelect {
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: #1a2542;
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: bold;
+      outline: none;
+      cursor: pointer;
+    }
+    #hostFeeSelect:focus { border-color: #e94560; }
+    .host-btn-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .host-btn-row.single {
+      grid-template-columns: 1fr;
+    }
+    .host-btn {
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      border-radius: 8px;
+      border: none;
+      background: #e94560;
+      color: #fff;
+      cursor: pointer;
+    }
+    .host-btn:hover { background: #ff5773; }
+    .host-btn.hidden { display: none; }
 
     #instantNotice {
       display: none;
@@ -207,6 +285,7 @@
     .match-group {
       margin-bottom: 18px;
     }
+    .match-group.hidden { display: none; }
     .match-group:last-child { margin-bottom: 0; }
     .group-header {
       display: flex;
@@ -249,6 +328,9 @@
       cursor: pointer;
       text-align: left;
       transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .match-card.stake-match {
+      border-color: rgba(241, 196, 15, 0.55);
     }
     .match-card:hover {
       transform: translateY(-1px);
@@ -303,6 +385,15 @@
       background: rgba(46, 204, 113, 0.18);
       color: #2ecc71;
     }
+    .stake-match-tag {
+      font-size: 0.68rem;
+      font-weight: bold;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(241, 196, 15, 0.14);
+      border: 1px solid rgba(241, 196, 15, 0.45);
+      color: #f1c40f;
+    }
     .stake-btn {
       background: #2ecc71;
       color: #0b1f14;
@@ -338,17 +429,18 @@
     }
     .empty-matches button {
       margin-top: 8px;
-      background: transparent;
+      background: rgba(233, 69, 96, 0.15);
       border: 1px solid #e94560;
-      color: #ff7b90;
-      padding: 5px 12px;
+      color: #ff8ca0;
+      padding: 6px 13px;
       border-radius: 6px;
       font-size: 0.8rem;
       font-weight: bold;
       cursor: pointer;
     }
     .empty-matches button:hover {
-      background: rgba(233, 69, 96, 0.15);
+      background: rgba(233, 69, 96, 0.28);
+      color: #fff;
     }
 
     .fee-row {
@@ -440,7 +532,7 @@
       align-self: flex-start;
       background: #e94560;
       color: #fff;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
       font-weight: bold;
       padding: 6px 12px;
       border-radius: 6px;
@@ -702,7 +794,7 @@
     <!-- Home Tab -->
     <section class="home-section" id="homeSection" aria-label="Home">
       <h2 class="section-title">Home</h2>
-      <p class="section-sub">Enter your name, pick a match fee, and choose a game mode.</p>
+      <p class="section-sub">Enter your name, pick a stake, and tap a mode to choose who you want to play with.</p>
 
       <div class="player-setup">
         <label class="field-label" for="playerName">Player Name</label>
@@ -731,8 +823,8 @@
             <span class="mode-live" id="live2Badge">0 playing</span>
           </div>
           <div class="mode-title">2 Player Mode</div>
-          <div class="mode-desc">Head-to-head match: Red vs Yellow. Fast games on opposite corners.</div>
-          <div class="mode-cta" id="cta2Text">Play • Win KES 90</div>
+          <div class="mode-desc">Head-to-head match: Red vs Yellow. Pick a waiting opponent or host a table.</div>
+          <div class="mode-cta" id="cta2Text">Browse Matches • Win KES 90</div>
         </button>
 
         <button type="button" class="mode-card" id="play4Btn">
@@ -746,8 +838,8 @@
             <span class="mode-live" id="live4Badge">0 playing</span>
           </div>
           <div class="mode-title">4 Player Mode</div>
-          <div class="mode-desc">Full board: Red, Green, Yellow &amp; Blue compete for the pot.</div>
-          <div class="mode-cta" id="cta4Text">Play • Win KES 180</div>
+          <div class="mode-desc">Full board: Red, Green, Yellow &amp; Blue. Pick a table or host your own.</div>
+          <div class="mode-cta" id="cta4Text">Browse Matches • Win KES 180</div>
         </button>
       </div>
     </section>
@@ -755,16 +847,42 @@
     <!-- Instant Matches Tab -->
     <section class="instant-section" id="instantSection" aria-label="Instant Matches">
       <h2 class="section-title">Instant Matches</h2>
-      <p class="section-sub">Players are already waiting. Tap any stake to join and play right away.</p>
+      <p class="section-sub" id="instantSubtitle">Choose a waiting player to join, or host your own fresh match.</p>
 
       <div class="instant-name-bar">
         <label for="instantPlayerName">Your Name</label>
         <input id="instantPlayerName" type="text" maxlength="18" placeholder="Enter your name" value="Player" />
       </div>
 
+      <div class="mode-filter-row" role="group" aria-label="Filter matches by mode">
+        <button type="button" class="filter-pill active" id="filterAllBtn">All (0)</button>
+        <button type="button" class="filter-pill" id="filter2Btn">2 Player (0)</button>
+        <button type="button" class="filter-pill" id="filter4Btn">4 Player (0)</button>
+      </div>
+
+      <div class="host-bar">
+        <div class="host-bar-top">
+          <span class="host-bar-label">Start your own open table:</span>
+          <select id="hostFeeSelect" aria-label="Choose stake for new match">
+            <option value="10">KES 10</option>
+            <option value="20">KES 20</option>
+            <option value="40">KES 40</option>
+            <option value="50" selected>KES 50</option>
+            <option value="80">KES 80</option>
+            <option value="250">KES 250</option>
+            <option value="500">KES 500</option>
+            <option value="1000">KES 1,000</option>
+          </select>
+        </div>
+        <div class="host-btn-row" id="hostBtnRow">
+          <button type="button" class="host-btn" id="host2Btn">+ Host 2P • Win KES 90</button>
+          <button type="button" class="host-btn" id="host4Btn">+ Host 4P • Win KES 180</button>
+        </div>
+      </div>
+
       <div id="instantNotice" role="alert"></div>
 
-      <div class="match-group">
+      <div class="match-group" id="matchGroup2">
         <div class="group-header">
           <h3 class="group-title">
             <span class="mode-dots">
@@ -778,7 +896,7 @@
         <div class="match-list" id="open2List"></div>
       </div>
 
-      <div class="match-group">
+      <div class="match-group" id="matchGroup4">
         <div class="group-header">
           <h3 class="group-title">
             <span class="mode-dots">
@@ -844,6 +962,8 @@
     let myMode = 2;
     let myName = '';
     let selectedFee = 50;
+    let instantModeFilter = 'all'; // 'all' | 2 | 4
+    let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
     let currentDeadline = null;
     let serverClockOffset = 0;
     let noticeTimer = null;
@@ -857,8 +977,18 @@
     const tabInstant = document.getElementById('tabInstant');
     const homeSection = document.getElementById('homeSection');
     const instantSection = document.getElementById('instantSection');
+    const instantSubtitle = document.getElementById('instantSubtitle');
     const instantCountBadge = document.getElementById('instantCountBadge');
     const instantNotice = document.getElementById('instantNotice');
+    const filterAllBtn = document.getElementById('filterAllBtn');
+    const filter2Btn = document.getElementById('filter2Btn');
+    const filter4Btn = document.getElementById('filter4Btn');
+    const hostFeeSelect = document.getElementById('hostFeeSelect');
+    const hostBtnRow = document.getElementById('hostBtnRow');
+    const host2Btn = document.getElementById('host2Btn');
+    const host4Btn = document.getElementById('host4Btn');
+    const matchGroup2 = document.getElementById('matchGroup2');
+    const matchGroup4 = document.getElementById('matchGroup4');
     const open2Count = document.getElementById('open2Count');
     const open4Count = document.getElementById('open4Count');
     const open2List = document.getElementById('open2List');
@@ -893,8 +1023,27 @@
       tabInstant.setAttribute('aria-selected', String(!showHome));
     }
 
+    function openInstantMatches(modeFilter = 'all') {
+      instantModeFilter = modeFilter;
+      switchTab('instant');
+      renderInstantView();
+    }
+
     tabHome.addEventListener('click', () => switchTab('home'));
-    tabInstant.addEventListener('click', () => switchTab('instant'));
+    tabInstant.addEventListener('click', () => openInstantMatches('all'));
+
+    filterAllBtn.addEventListener('click', () => {
+      instantModeFilter = 'all';
+      renderInstantView();
+    });
+    filter2Btn.addEventListener('click', () => {
+      instantModeFilter = 2;
+      renderInstantView();
+    });
+    filter4Btn.addEventListener('click', () => {
+      instantModeFilter = 4;
+      renderInstantView();
+    });
 
     // Keep player name inputs synced between Home and Instant Matches
     playerNameInput.addEventListener('input', () => {
@@ -932,8 +1081,32 @@
       gameBalanceValue.textContent = text;
     }
 
-    function renderMatchList(container, matches, modeLabel) {
+    function syncFeeUI() {
+      document.querySelectorAll('.fee-pill').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.fee) === selectedFee);
+      });
+      hostFeeSelect.value = String(selectedFee);
+
+      const win2 = Math.round(selectedFee * 2 * 0.9);
+      const win4 = Math.round(selectedFee * 4 * 0.9);
+      cta2Text.textContent = `Browse Matches • Win KES ${win2.toLocaleString()}`;
+      cta4Text.textContent = `Browse Matches • Win KES ${win4.toLocaleString()}`;
+      host2Btn.textContent = `+ Host 2P • Win KES ${win2.toLocaleString()}`;
+      host4Btn.textContent = `+ Host 4P • Win KES ${win4.toLocaleString()}`;
+
+      renderInstantView();
+    }
+
+    function hostNewMatch(mode) {
+      socket.emit('createMatch', { mode, fee: selectedFee, name: getEnteredName() });
+    }
+
+    host2Btn.addEventListener('click', () => hostNewMatch(2));
+    host4Btn.addEventListener('click', () => hostNewMatch(4));
+
+    function renderMatchList(container, matches, mode) {
       container.innerHTML = '';
+      const modeLabel = mode === 2 ? '2-player' : '4-player';
 
       if (!matches || matches.length === 0) {
         const empty = document.createElement('div');
@@ -943,11 +1116,11 @@
         msg.textContent = `No open ${modeLabel} matches waiting right now.`;
         empty.appendChild(msg);
 
-        const startBtn = document.createElement('button');
-        startBtn.type = 'button';
-        startBtn.textContent = `Start a ${modeLabel} match on Home`;
-        startBtn.addEventListener('click', () => switchTab('home'));
-        empty.appendChild(startBtn);
+        const hostBtn = document.createElement('button');
+        hostBtn.type = 'button';
+        hostBtn.textContent = `+ Host a ${modeLabel} match (KES ${selectedFee.toLocaleString()})`;
+        hostBtn.addEventListener('click', () => hostNewMatch(mode));
+        empty.appendChild(hostBtn);
 
         container.appendChild(empty);
         return;
@@ -956,7 +1129,8 @@
       matches.forEach((match) => {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'match-card';
+        const isSelectedStake = match.fee === selectedFee;
+        card.className = isSelectedStake ? 'match-card stake-match' : 'match-card';
         card.addEventListener('click', () => {
           socket.emit('joinRoom', { roomId: match.roomId, name: getEnteredName() });
         });
@@ -994,13 +1168,21 @@
           ? `${match.playersCount}/${match.maxPlayers} seated • ${match.spotsLeft} open`
           : `${match.playersCount}/${match.maxPlayers} waiting`;
 
+        metaRow.appendChild(status);
+
+        if (isSelectedStake) {
+          const stakeTag = document.createElement('span');
+          stakeTag.className = 'stake-match-tag';
+          stakeTag.textContent = 'Your stake';
+          metaRow.appendChild(stakeTag);
+        }
+
         const winText = document.createElement('span');
         winText.textContent = `Win KES ${match.winAmount.toLocaleString()}`;
 
         const roomText = document.createElement('span');
         roomText.textContent = match.roomId;
 
-        metaRow.appendChild(status);
         metaRow.appendChild(winText);
         metaRow.appendChild(roomText);
 
@@ -1025,6 +1207,45 @@
         card.appendChild(stakeBtn);
         container.appendChild(card);
       });
+    }
+
+    function renderInstantView() {
+      const twoPlayer = latestOpenMatches.twoPlayer || [];
+      const fourPlayer = latestOpenMatches.fourPlayer || [];
+      const totalOpen = twoPlayer.length + fourPlayer.length;
+
+      instantCountBadge.textContent = String(totalOpen);
+      instantCountBadge.classList.toggle('live', totalOpen > 0);
+      open2Count.textContent = `${twoPlayer.length} open`;
+      open4Count.textContent = `${fourPlayer.length} open`;
+
+      filterAllBtn.textContent = `All (${totalOpen})`;
+      filter2Btn.textContent = `2 Player (${twoPlayer.length})`;
+      filter4Btn.textContent = `4 Player (${fourPlayer.length})`;
+      filterAllBtn.classList.toggle('active', instantModeFilter === 'all');
+      filter2Btn.classList.toggle('active', instantModeFilter === 2);
+      filter4Btn.classList.toggle('active', instantModeFilter === 4);
+
+      const show2 = instantModeFilter === 'all' || instantModeFilter === 2;
+      const show4 = instantModeFilter === 'all' || instantModeFilter === 4;
+
+      matchGroup2.classList.toggle('hidden', !show2);
+      matchGroup4.classList.toggle('hidden', !show4);
+
+      host2Btn.classList.toggle('hidden', !show2);
+      host4Btn.classList.toggle('hidden', !show4);
+      hostBtnRow.classList.toggle('single', instantModeFilter !== 'all');
+
+      if (instantModeFilter === 2) {
+        instantSubtitle.textContent = '2 Player Mode — pick the opponent you want to play, or host your own table.';
+      } else if (instantModeFilter === 4) {
+        instantSubtitle.textContent = '4 Player Mode — choose a waiting table to join, or host your own table.';
+      } else {
+        instantSubtitle.textContent = 'Choose a waiting player to join, or host your own fresh match.';
+      }
+
+      renderMatchList(open2List, twoPlayer, 2);
+      renderMatchList(open4List, fourPlayer, 4);
     }
 
     const mainPath = [
@@ -1074,28 +1295,21 @@
     const startSafe = new Set(['6-1', '1-8', '8-13', '13-6']);
     const graySafe  = new Set(['2-6', '6-12', '12-8', '8-2']);
 
-    function updateFeeLabels() {
-      const win2 = Math.round(selectedFee * 2 * 0.9);
-      const win4 = Math.round(selectedFee * 4 * 0.9);
-      cta2Text.textContent = `Play • Win KES ${win2.toLocaleString()}`;
-      cta4Text.textContent = `Play • Win KES ${win4.toLocaleString()}`;
-    }
-
     document.querySelectorAll('.fee-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.fee-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
         selectedFee = Number(btn.dataset.fee);
-        updateFeeLabels();
+        syncFeeUI();
       });
     });
 
-    function joinMode(mode) {
-      socket.emit('joinGame', { mode, fee: selectedFee, name: getEnteredName() });
-    }
+    hostFeeSelect.addEventListener('change', () => {
+      selectedFee = Number(hostFeeSelect.value);
+      syncFeeUI();
+    });
 
-    document.getElementById('play2Btn').addEventListener('click', () => joinMode(2));
-    document.getElementById('play4Btn').addEventListener('click', () => joinMode(4));
+    // Mode buttons on Home take you to Instant Matches filtered to that mode
+    document.getElementById('play2Btn').addEventListener('click', () => openInstantMatches(2));
+    document.getElementById('play4Btn').addEventListener('click', () => openInstantMatches(4));
 
     function updateTimerUI() {
       if (!currentDeadline) {
@@ -1253,14 +1467,11 @@
     });
 
     socket.on('openMatches', ({ twoPlayer, fourPlayer }) => {
-      const totalOpen = twoPlayer.length + fourPlayer.length;
-      instantCountBadge.textContent = String(totalOpen);
-      instantCountBadge.classList.toggle('live', totalOpen > 0);
-      open2Count.textContent = `${twoPlayer.length} open`;
-      open4Count.textContent = `${fourPlayer.length} open`;
-
-      renderMatchList(open2List, twoPlayer, '2-player');
-      renderMatchList(open4List, fourPlayer, '4-player');
+      latestOpenMatches = {
+        twoPlayer: twoPlayer || [],
+        fourPlayer: fourPlayer || []
+      };
+      renderInstantView();
     });
 
     socket.on('joinError', ({ message }) => {
@@ -1274,6 +1485,7 @@
       myMode = mode;
       myName = name;
       selectedFee = fee;
+      syncFeeUI();
 
       roomBadge.textContent = `${mode}P • ${roomId}`;
       roleBadge.textContent = `${myName} (${myColor})`;
@@ -1329,10 +1541,8 @@
       lobbyScreen.style.display = 'block';
     });
 
-    updateFeeLabels();
     updateBalanceUI(0, 'KES');
-    renderMatchList(open2List, [], '2-player');
-    renderMatchList(open4List, [], '4-player');
+    syncFeeUI();
   </script>
 </body>
 </html>
