@@ -676,6 +676,63 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
+    /* ---------- Token Hop Animation Layer ---------- */
+    #tokenAnimLayer {
+      position: absolute;
+      inset: 4px;
+      pointer-events: none;
+      z-index: 12;
+      overflow: visible;
+    }
+    .flying-token {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      border: 2px solid #222;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.45);
+      will-change: transform;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .flying-token.red-token    { background: #c0392b; }
+    .flying-token.green-token  { background: #27ae60; }
+    .flying-token.yellow-token { background: #d4ac0d; }
+    .flying-token.blue-token   { background: #2471a3; }
+    .flying-token.captured-fly {
+      z-index: 3;
+      border-color: #fff;
+    }
+
+    .effect-ring {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      transform-origin: center;
+      animation: effectRingPop 0.42s ease-out forwards;
+    }
+    .effect-ring.landing-ring {
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      animation-duration: 0.34s;
+    }
+    .effect-ring.capture-ring {
+      border: 3px solid #ff6b6b;
+      box-shadow: 0 0 12px rgba(231, 76, 60, 0.85);
+      animation-duration: 0.46s;
+    }
+    .effect-ring.home-ring {
+      border: 3px solid #f1c40f;
+      box-shadow: 0 0 16px rgba(241, 196, 15, 0.95);
+      animation-duration: 0.6s;
+    }
+    @keyframes effectRingPop {
+      0%   { transform: translate(-50%, -50%) scale(0.55); opacity: 0.95; }
+      100% { transform: translate(-50%, -50%) scale(1.95); opacity: 0; }
+    }
+
     #countdownOverlay {
       display: none;
       position: absolute;
@@ -1285,6 +1342,7 @@
     <div class="board-wrap">
       <div id="board"></div>
       <div id="cornerLabels" aria-hidden="true"></div>
+      <div id="tokenAnimLayer" aria-hidden="true"></div>
       <div id="countdownOverlay" aria-live="assertive">
         <div id="countdownLabel">GAME READY!</div>
         <div id="countdownNumber">3</div>
@@ -1417,6 +1475,15 @@
     let pendingStateUpdate = null;
     let latestAppliedState = null;
 
+    // Token hop animation timing & state
+    const HOP_STEP_MS = 145;
+    const YARD_EXIT_MS = 230;
+    const CAPTURE_RETURN_MS = 340;
+    const POST_DICE_DELAY_MS = 140;
+    let activeAnim = null;
+    let animSeq = 0;
+    const effectRingTimers = new Set();
+
     const TURN_DURATION_MS = 15000;
     const ALL_COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 
@@ -1470,6 +1537,7 @@
 
     const board = document.getElementById('board');
     const cornerLabels = document.getElementById('cornerLabels');
+    const tokenAnimLayer = document.getElementById('tokenAnimLayer');
     const countdownOverlay = document.getElementById('countdownOverlay');
     const countdownLabel = document.getElementById('countdownLabel');
     const countdownNumber = document.getElementById('countdownNumber');
@@ -1694,50 +1762,45 @@
       });
     }
 
-    function playTokenMoveSound(steps = 1, exitedYard = false, baseDelay = 0) {
+    function playYardExitSound() {
       runWithAudio((ctx) => {
-        const start = ctx.currentTime + baseDelay;
+        const start = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, start);
+        osc.frequency.exponentialRampToValueAtTime(640, start + 0.075);
 
-        if (exitedYard) {
-          // Bright bouncy pop for entering the board from the yard
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(320, start);
-          osc.frequency.exponentialRampToValueAtTime(640, start + 0.075);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.24, start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
 
-          gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.linearRampToValueAtTime(0.24, start + 0.01);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.12);
+      });
+    }
 
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.12);
-          return;
-        }
+    function playSingleHopSound(hopIndex = 0) {
+      runWithAudio((ctx) => {
+        const start = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const pitch = 430 + Math.min(6, hopIndex) * 32;
 
-        // Crisp wooden/plastic board hop taps for each square moved
-        const hops = Math.min(6, Math.max(1, steps));
-        for (let i = 0; i < hops; i++) {
-          const when = start + i * 0.055;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          const pitch = 430 + i * 32;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(pitch, start);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.54, start + 0.045);
 
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(pitch, when);
-          osc.frequency.exponentialRampToValueAtTime(pitch * 0.54, when + 0.042);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.20, start + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.052);
 
-          gain.gain.setValueAtTime(0.0001, when);
-          gain.gain.linearRampToValueAtTime(0.18, when + 0.005);
-          gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.048);
-
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(when);
-          osc.stop(when + 0.054);
-        }
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.058);
       });
     }
 
@@ -1860,7 +1923,7 @@
       }
     }
 
-    /* ---------- Token Diff Helper for Game Sounds ---------- */
+    /* ---------- Smooth Square-by-Square Token Hop Animator ---------- */
     function cloneTokens(tokens) {
       const copy = {};
       if (!tokens) return copy;
@@ -1872,50 +1935,387 @@
       return copy;
     }
 
-    function detectAndPlayMoveSounds(prevTokens, nextTokens, modeColors, baseDelay = 0) {
-      let movedCount = 0;
-      let maxSteps = 0;
-      let exitedYard = false;
-      let captured = false;
-      let reachedHome = false;
+    function easeInOutQuad(t) {
+      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function getCellCenter(r, c) {
+      if (!inRoom) return null;
+      const cell = document.getElementById(`cell-${r}-${c}`);
+      if (!cell) return null;
+      const layerRect = tokenAnimLayer.getBoundingClientRect();
+      if (!layerRect.width || !layerRect.height) return null;
+      const cellRect = cell.getBoundingClientRect();
+      return {
+        x: cellRect.left - layerRect.left + cellRect.width / 2,
+        y: cellRect.top - layerRect.top + cellRect.height / 2,
+        cellSize: Math.min(cellRect.width, cellRect.height)
+      };
+    }
+
+    function spawnEffectRing(coord, className) {
+      const center = getCellCenter(coord[0], coord[1]);
+      if (!center) return;
+
+      const ring = document.createElement('div');
+      ring.className = `effect-ring ${className}`;
+      ring.style.left = `${center.x}px`;
+      ring.style.top = `${center.y}px`;
+      ring.style.width = `${center.cellSize * 0.92}px`;
+      ring.style.height = `${center.cellSize * 0.92}px`;
+      tokenAnimLayer.appendChild(ring);
+
+      const duration = className === 'home-ring' ? 620 : className === 'capture-ring' ? 480 : 360;
+      const timerId = setTimeout(() => {
+        effectRingTimers.delete(timerId);
+        ring.remove();
+      }, duration);
+      effectRingTimers.add(timerId);
+    }
+
+    function cancelTokenAnimations() {
+      if (activeAnim) {
+        if (activeAnim.startTimer) clearTimeout(activeAnim.startTimer);
+        if (activeAnim.rafId) cancelAnimationFrame(activeAnim.rafId);
+        activeAnim = null;
+      }
+      effectRingTimers.forEach((id) => clearTimeout(id));
+      effectRingTimers.clear();
+      tokenAnimLayer.innerHTML = '';
+    }
+
+    function buildTokenAnimationPlan(prevTokens, nextTokens, modeColors) {
+      const movers = [];
+      const captures = [];
 
       (modeColors || ALL_COLORS).forEach((color) => {
         const prevList = prevTokens[color] || [];
         const nextList = nextTokens[color] || [];
+        const path = PATHS[color];
         const len = Math.min(prevList.length, nextList.length);
 
-        for (let i = 0; i < len; i++) {
-          const prevPos = prevList[i];
-          const nextPos = nextList[i];
+        for (let idx = 0; idx < len; idx++) {
+          const prevPos = prevList[idx];
+          const nextPos = nextList[idx];
           if (prevPos === nextPos) continue;
 
+          const key = `${color}-${idx}`;
+
           if (prevPos === -1 && nextPos >= 0) {
-            movedCount += 1;
-            exitedYard = true;
-          } else if (prevPos >= 0 && nextPos > prevPos) {
-            movedCount += 1;
-            maxSteps = Math.max(maxSteps, nextPos - prevPos);
-            if (prevPos < LAST_INDEX && nextPos === LAST_INDEX) {
-              reachedHome = true;
+            if (nextPos > 6) continue; // Catchup snapshot; render directly
+            const segments = [{
+              from: YARD_SPOTS[color][idx],
+              to: path[0],
+              duration: YARD_EXIT_MS,
+              isYardExit: true,
+              hopIndex: 0
+            }];
+            for (let p = 0; p < nextPos; p++) {
+              segments.push({
+                from: path[p],
+                to: path[p + 1],
+                duration: HOP_STEP_MS,
+                isYardExit: false,
+                hopIndex: p
+              });
             }
+            const totalDuration = segments.reduce((sum, s) => sum + s.duration, 0);
+            movers.push({
+              key,
+              color,
+              idx,
+              prevPos,
+              reachedHome: false,
+              segments,
+              totalDuration,
+              yardSoundPlayed: false,
+              lastSoundedSeg: -1,
+              finished: false,
+              el: null
+            });
+          } else if (prevPos >= 0 && nextPos > prevPos) {
+            const steps = nextPos - prevPos;
+            if (steps > 6) continue; // Catchup snapshot; render directly
+            const segments = [];
+            for (let s = 0; s < steps; s++) {
+              segments.push({
+                from: path[prevPos + s],
+                to: path[prevPos + s + 1],
+                duration: HOP_STEP_MS,
+                isYardExit: false,
+                hopIndex: s
+              });
+            }
+            const totalDuration = segments.reduce((sum, s) => sum + s.duration, 0);
+            movers.push({
+              key,
+              color,
+              idx,
+              prevPos,
+              reachedHome: prevPos < LAST_INDEX && nextPos === LAST_INDEX,
+              segments,
+              totalDuration,
+              yardSoundPlayed: false,
+              lastSoundedSeg: -1,
+              finished: false,
+              el: null
+            });
           } else if (prevPos >= 0 && nextPos === -1) {
-            captured = true;
+            captures.push({
+              key,
+              color,
+              idx,
+              prevPos,
+              from: path[prevPos],
+              to: YARD_SPOTS[color][idx],
+              duration: CAPTURE_RETURN_MS,
+              launchAt: 0,
+              finished: false,
+              el: null
+            });
           }
         }
       });
 
-      // Ignore board resets when no token moved forward
-      if (movedCount === 0) return;
+      // Ignore board resets where no token moved forward
+      if (movers.length === 0) return null;
 
-      const hopCount = exitedYard ? 1 : Math.min(6, Math.max(1, maxSteps));
-      playTokenMoveSound(hopCount, exitedYard, baseDelay);
+      const impactDelay = Math.max(...movers.map((m) => m.totalDuration));
+      captures.forEach((cap, i) => {
+        cap.launchAt = impactDelay + i * 40;
+      });
 
-      const followDelay = baseDelay + (exitedYard ? 0.11 : Math.min(0.32, hopCount * 0.055 + 0.03));
-      if (captured) {
-        playCaptureSound(followDelay);
-      } else if (reachedHome) {
-        playReachHomeSound(followDelay);
+      return { movers, captures, impactDelay };
+    }
+
+    function positionFlyingToken(el, fromCenter, toCenter, progress, opts = {}) {
+      const size = Math.max(10, fromCenter.cellSize * 0.72);
+      const t = opts.ease === 'out' ? easeOutCubic(progress) : easeInOutQuad(progress);
+      const x = fromCenter.x + (toCenter.x - fromCenter.x) * t;
+      const y = fromCenter.y + (toCenter.y - fromCenter.y) * t;
+      const arc = Math.sin(Math.PI * progress);
+
+      const dist = Math.hypot(toCenter.x - fromCenter.x, toCenter.y - fromCenter.y);
+      const hopHeight = opts.capture
+        ? Math.min(88, dist * 0.24 + fromCenter.cellSize * 0.6)
+        : opts.yardExit
+          ? fromCenter.cellSize * 0.85
+          : fromCenter.cellSize * 0.48;
+
+      const lift = arc * hopHeight;
+      const scale = 1 + arc * (opts.yardExit ? 0.34 : opts.capture ? 0.24 : 0.25);
+      const shadowY = 2 + lift * 0.65;
+      const shadowBlur = 4 + lift * 0.7;
+      const shadowAlpha = Math.max(0.18, 0.45 - 0.14 * arc);
+
+      el.style.width = `${size}px`;
+      el.style.height = `${size}px`;
+      el.style.transform = `translate3d(${(x - size / 2).toFixed(2)}px, ${(y - size / 2 - lift).toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+      el.style.boxShadow = `0 ${shadowY.toFixed(1)}px ${shadowBlur.toFixed(1)}px rgba(0, 0, 0, ${shadowAlpha.toFixed(2)})`;
+    }
+
+    function startTokenAnimation(plan, state, startDelayMs = 0) {
+      cancelTokenAnimations();
+
+      const id = ++animSeq;
+      const hiddenKeys = new Set();
+      const overridePosMap = new Map();
+
+      plan.movers.forEach((m) => overridePosMap.set(m.key, m.prevPos));
+      plan.captures.forEach((c) => overridePosMap.set(c.key, c.prevPos));
+
+      const anim = {
+        id,
+        rafId: null,
+        startTimer: null,
+        hiddenKeys,
+        overridePosMap,
+        movers: plan.movers,
+        captures: plan.captures,
+        impactDelay: plan.impactDelay,
+        impactTriggered: false
+      };
+      activeAnim = anim;
+
+      const launch = () => {
+        if (!activeAnim || activeAnim.id !== id || !inRoom) return;
+        anim.startTimer = null;
+
+        anim.movers.forEach((mover) => {
+          overridePosMap.delete(mover.key);
+          hiddenKeys.add(mover.key);
+          const el = document.createElement('div');
+          el.className = `flying-token ${mover.color.toLowerCase()}-token`;
+          tokenAnimLayer.appendChild(el);
+          mover.el = el;
+
+          const firstSeg = mover.segments[0];
+          const fromCenter = getCellCenter(firstSeg.from[0], firstSeg.from[1]);
+          const toCenter = getCellCenter(firstSeg.to[0], firstSeg.to[1]);
+          if (fromCenter && toCenter) {
+            positionFlyingToken(el, fromCenter, toCenter, 0, { yardExit: firstSeg.isYardExit });
+          }
+        });
+
+        renderTokens(latestAppliedState || state);
+
+        const animStart = performance.now();
+
+        const step = (now) => {
+          if (!activeAnim || activeAnim.id !== id || !inRoom) return;
+          const elapsed = now - animStart;
+          let needsStaticRefresh = false;
+
+          // 1. Update hopping movers
+          anim.movers.forEach((mover) => {
+            if (mover.finished) return;
+
+            let segStart = 0;
+            let currentSegIdx = mover.segments.length;
+            let localProgress = 1;
+
+            for (let i = 0; i < mover.segments.length; i++) {
+              const segDur = mover.segments[i].duration;
+              if (elapsed < segStart + segDur) {
+                currentSegIdx = i;
+                localProgress = Math.max(0, (elapsed - segStart) / segDur);
+                break;
+              }
+              segStart += segDur;
+            }
+
+            const moverDone = elapsed >= mover.totalDuration;
+
+            // Play yard exit pop as soon as the token launches
+            if (!mover.yardSoundPlayed && mover.segments[0].isYardExit) {
+              mover.yardSoundPlayed = true;
+              playYardExitSound();
+            }
+
+            // Trigger synced hop/home sounds & landing rings as each square finishes
+            const completedThrough = moverDone ? mover.segments.length - 1 : currentSegIdx - 1;
+            while (mover.lastSoundedSeg < completedThrough) {
+              mover.lastSoundedSeg += 1;
+              const k = mover.lastSoundedSeg;
+              const doneSeg = mover.segments[k];
+              const isFinalSeg = k === mover.segments.length - 1;
+
+              if (isFinalSeg && mover.reachedHome) {
+                spawnEffectRing(doneSeg.to, 'home-ring');
+                playReachHomeSound(0);
+              } else if (isFinalSeg && anim.captures.length > 0) {
+                // Capture impact sound + shockwave fired once below
+              } else if (doneSeg.isYardExit) {
+                spawnEffectRing(doneSeg.to, 'landing-ring');
+              } else {
+                playSingleHopSound(doneSeg.hopIndex);
+              }
+            }
+
+            if (moverDone) {
+              if (mover.el) {
+                mover.el.remove();
+                mover.el = null;
+              }
+              hiddenKeys.delete(mover.key);
+              mover.finished = true;
+              needsStaticRefresh = true;
+            } else {
+              const seg = mover.segments[currentSegIdx];
+              const fromCenter = getCellCenter(seg.from[0], seg.from[1]);
+              const toCenter = getCellCenter(seg.to[0], seg.to[1]);
+              if (mover.el && fromCenter && toCenter) {
+                positionFlyingToken(mover.el, fromCenter, toCenter, localProgress, {
+                  yardExit: seg.isYardExit
+                });
+              }
+            }
+          });
+
+          // 2. Trigger capture impact the exact frame the attacker arrives
+          if (anim.captures.length > 0 && !anim.impactTriggered && elapsed >= anim.impactDelay) {
+            anim.impactTriggered = true;
+            playCaptureSound(0);
+            spawnEffectRing(anim.captures[0].from, 'capture-ring');
+
+            anim.captures.forEach((cap) => {
+              overridePosMap.delete(cap.key);
+              hiddenKeys.add(cap.key);
+              const el = document.createElement('div');
+              el.className = `flying-token ${cap.color.toLowerCase()}-token captured-fly`;
+              tokenAnimLayer.appendChild(el);
+              cap.el = el;
+
+              const fromCenter = getCellCenter(cap.from[0], cap.from[1]);
+              const toCenter = getCellCenter(cap.to[0], cap.to[1]);
+              if (fromCenter && toCenter) {
+                positionFlyingToken(el, fromCenter, toCenter, 0, { capture: true, ease: 'out' });
+              }
+            });
+            needsStaticRefresh = true;
+          }
+
+          // 3. Animate knocked-back opponent tokens flying home to yard
+          if (anim.impactTriggered) {
+            anim.captures.forEach((cap) => {
+              if (cap.finished) return;
+              const capElapsed = elapsed - cap.launchAt;
+              if (capElapsed < 0) return;
+
+              if (capElapsed >= cap.duration) {
+                if (cap.el) {
+                  cap.el.remove();
+                  cap.el = null;
+                }
+                hiddenKeys.delete(cap.key);
+                cap.finished = true;
+                needsStaticRefresh = true;
+              } else {
+                const fromCenter = getCellCenter(cap.from[0], cap.from[1]);
+                const toCenter = getCellCenter(cap.to[0], cap.to[1]);
+                if (cap.el && fromCenter && toCenter) {
+                  positionFlyingToken(elSafe(cap), fromCenter, toCenter, capElapsed / cap.duration, {
+                    capture: true,
+                    ease: 'out'
+                  });
+                }
+              }
+            });
+          }
+
+          if (needsStaticRefresh && latestAppliedState) {
+            renderTokens(latestAppliedState);
+          }
+
+          const allDone =
+            anim.movers.every((m) => m.finished) &&
+            anim.captures.every((c) => c.finished);
+
+          if (allDone) {
+            activeAnim = null;
+            if (latestAppliedState) renderTokens(latestAppliedState);
+          } else {
+            anim.rafId = requestAnimationFrame(step);
+          }
+        };
+
+        anim.rafId = requestAnimationFrame(step);
+      };
+
+      if (startDelayMs > 0) {
+        renderTokens(state);
+        anim.startTimer = setTimeout(launch, startDelayMs);
+      } else {
+        launch();
       }
+    }
+
+    function elSafe(item) {
+      return item.el;
     }
 
     /* ---------- 3D Dice Animation Controller ---------- */
@@ -2053,6 +2453,7 @@
       previousTokens = null;
       latestAppliedState = null;
       cornerLabels.innerHTML = '';
+      cancelTokenAnimations();
       clearDiceAnimTimers();
       closeQuitModal();
       hideCountdownOverlay();
@@ -2627,8 +3028,8 @@
     }
 
     function renderTokens(state) {
-      document.querySelectorAll('.token').forEach((el) => el.remove());
-      document.querySelectorAll('.cell.multi, .cell.crowded').forEach((el) => {
+      board.querySelectorAll('.token').forEach((el) => el.remove());
+      board.querySelectorAll('.cell.multi, .cell.crowded').forEach((el) => {
         el.classList.remove('multi', 'crowded');
       });
 
@@ -2637,7 +3038,12 @@
         const path = PATHS[color];
         const list = state.tokens[color] || [];
 
-        list.forEach((pos, idx) => {
+        list.forEach((rawPos, idx) => {
+          const key = `${color}-${idx}`;
+          if (activeAnim && activeAnim.hiddenKeys.has(key)) return;
+
+          const isOverridden = activeAnim && activeAnim.overridePosMap.has(key);
+          const pos = isOverridden ? activeAnim.overridePosMap.get(key) : rawPos;
           const coords = pos === -1 ? YARD_SPOTS[color][idx] : path[pos];
           const cell = document.getElementById(`cell-${coords[0]}-${coords[1]}`);
           if (!cell) return;
@@ -2646,6 +3052,7 @@
           token.className = `token ${color.toLowerCase()}-token`;
 
           const isMovable =
+            !isOverridden &&
             Boolean(state.started) &&
             !state.countdownDeadline &&
             !state.gameOver &&
@@ -2665,7 +3072,7 @@
         });
       });
 
-      document.querySelectorAll('.cell').forEach((cell) => {
+      board.querySelectorAll('.cell').forEach((cell) => {
         const count = cell.querySelectorAll('.token').length;
         if (count > 1) cell.classList.add('multi');
         if (count > 4) cell.classList.add('crowded');
@@ -2694,13 +3101,13 @@
       currentCountdownDeadline = state.countdownDeadline || null;
       currentDeadline = state.turnDeadline || null;
 
-      if (prevTokens && state.started && !state.gameOver) {
-        detectAndPlayMoveSounds(
-          prevTokens,
-          state.tokens,
-          state.colors || ALL_COLORS,
-          afterDiceLand ? 0.14 : 0
-        );
+      if (state.gameOver || document.hidden) {
+        cancelTokenAnimations();
+      } else if (prevTokens && state.started) {
+        const plan = buildTokenAnimationPlan(prevTokens, state.tokens, state.colors || ALL_COLORS);
+        if (plan) {
+          startTokenAnimation(plan, state, afterDiceLand ? POST_DICE_DELAY_MS : 0);
+        }
       }
 
       if (currentCountdownDeadline) {
@@ -2795,6 +3202,7 @@
       lastSeenRollSeq = null;
       previousTokens = null;
       latestAppliedState = null;
+      cancelTokenAnimations();
       clearDiceAnimTimers();
       setDiceFace(1);
       diceHint.textContent = 'Wait...';
