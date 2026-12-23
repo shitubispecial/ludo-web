@@ -31,7 +31,7 @@ function createInitialState() {
     pendingRoll: null,
     movableIndices: [],
     activeColors: [],
-    turnDeadline: null, // timestamp (ms) when current turn expires
+    turnDeadline: null,
     gameOver: false,
     message: 'Turn: Red (Roll Dice)'
   };
@@ -68,6 +68,97 @@ function clearTurnTimer() {
   gameState.turnDeadline = null;
 }
 
+// Convert a player's track position (0..50) to the shared 52-square board index
+function toGlobalIndex(color, pos) {
+  if (pos < 0 || pos > 50) return null;
+  return (pos + OFFSETS[color]) % 52;
+}
+
+function getMovableTokens(color, roll) {
+  const list = [];
+  gameState.tokens[color].forEach((pos, idx) => {
+    if (pos === -1 && roll === 6) list.push(idx);
+    else if (pos >= 0 && pos + roll <= LAST_INDEX) list.push(idx);
+  });
+  return list;
+}
+
+// Pick the legal token furthest along the board (closest to home)
+function pickFrontToken(color, movable) {
+  let bestIdx = movable[0];
+  let bestPos = gameState.tokens[color][bestIdx];
+  for (let i = 1; i < movable.length; i++) {
+    const idx = movable[i];
+    const pos = gameState.tokens[color][idx];
+    if (pos > bestPos) {
+      bestPos = pos;
+      bestIdx = idx;
+    }
+  }
+  return bestIdx;
+}
+
+function performMove(color, tokenIndex, isAuto = false) {
+  const roll = gameState.pendingRoll;
+  const currentPos = gameState.tokens[color][tokenIndex];
+  const newPos = currentPos === -1 ? 0 : currentPos + roll;
+  gameState.tokens[color][tokenIndex] = newPos;
+
+  // Check captures across all 3 opponent colors outside safe squares
+  const capturedColors = [];
+  const myGlobal = toGlobalIndex(color, newPos);
+
+  if (myGlobal !== null && !SAFE_INDICES.has(myGlobal)) {
+    COLORS.forEach((other) => {
+      if (other === color) return;
+      gameState.tokens[other].forEach((oppPos, j) => {
+        if (toGlobalIndex(other, oppPos) === myGlobal) {
+          gameState.tokens[other][j] = -1;
+          if (!capturedColors.includes(other)) capturedColors.push(other);
+        }
+      });
+    });
+  }
+
+  gameState.pendingRoll = null;
+  gameState.movableIndices = [];
+
+  const prefix = isAuto ? `Time up! Auto (${roll}): ` : '';
+
+  if (gameState.tokens[color].every((p) => p === LAST_INDEX)) {
+    gameState.gameOver = true;
+    gameState.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
+    clearTurnTimer();
+    broadcastState();
+    return;
+  }
+
+  const reachedHome = newPos === LAST_INDEX;
+  const bonusTurn = roll === 6 || capturedColors.length > 0 || reachedHome;
+  const moveNote = currentPos === -1 ? 'moved out' : 'moved front token';
+
+  if (bonusTurn) {
+    if (capturedColors.length > 0) {
+      gameState.message = `${prefix}${color} captured ${capturedColors.join(' & ')}! Roll again!`;
+    } else if (reachedHome) {
+      gameState.message = `${prefix}${color} got a token home! Roll again!`;
+    } else {
+      gameState.message = isAuto
+        ? `${prefix}${color} ${moveNote} — roll again!`
+        : `${color} rolled 6! Roll again!`;
+    }
+  } else {
+    const next = nextActiveColor(color);
+    gameState.currentTurn = next;
+    gameState.message = isAuto
+      ? `${prefix}${color} ${moveNote}. Turn: ${next}`
+      : `Turn: ${next} (Roll Dice)`;
+  }
+
+  startTurnTimer();
+  broadcastState();
+}
+
 function startTurnTimer() {
   clearTurnTimer();
   const active = getActiveColors();
@@ -83,29 +174,49 @@ function startTurnTimer() {
     }
 
     const timedOut = gameState.currentTurn;
-    const next = nextActiveColor(timedOut);
-    gameState.currentTurn = next;
-    gameState.pendingRoll = null;
-    gameState.movableIndices = [];
-    gameState.message = `${timedOut} ran out of time! Turn: ${next}`;
-    startTurnTimer();
-    broadcastState();
+
+    // Case 1: Already rolled, just auto-play the front glowing token
+    if (gameState.pendingRoll !== null) {
+      if (gameState.movableIndices.length > 0) {
+        const bestIdx = pickFrontToken(timedOut, gameState.movableIndices);
+        performMove(timedOut, bestIdx, true);
+      } else {
+        const next = nextActiveColor(timedOut);
+        gameState.currentTurn = next;
+        gameState.pendingRoll = null;
+        gameState.movableIndices = [];
+        gameState.message = `Time up! ${timedOut} had no moves. Turn: ${next}`;
+        startTurnTimer();
+        broadcastState();
+      }
+      return;
+    }
+
+    // Case 2: Never rolled, auto-roll and play the front legal token
+    const roll = crypto.randomInt(1, 7);
+    gameState.lastRoll = roll;
+    const movable = getMovableTokens(timedOut, roll);
+
+    if (movable.length === 0) {
+      gameState.pendingRoll = null;
+      gameState.movableIndices = [];
+      if (roll === 6) {
+        gameState.message = `Time up! Auto (6): ${timedOut} had no moves — roll again!`;
+      } else {
+        const next = nextActiveColor(timedOut);
+        gameState.currentTurn = next;
+        gameState.message = `Time up! Auto (${roll}): ${timedOut} had no moves. Turn: ${next}`;
+      }
+      startTurnTimer();
+      broadcastState();
+      return;
+    }
+
+    gameState.pendingRoll = roll;
+    gameState.movableIndices = movable;
+    const bestIdx = pickFrontToken(timedOut, movable);
+    performMove(timedOut, bestIdx, true);
   }, TURN_DURATION_MS);
-}
-
-// Convert a player's track position (0..50) to the shared 52-square board index
-function toGlobalIndex(color, pos) {
-  if (pos < 0 || pos > 50) return null;
-  return (pos + OFFSETS[color]) % 52;
-}
-
-function getMovableTokens(color, roll) {
-  const list = [];
-  gameState.tokens[color].forEach((pos, idx) => {
-    if (pos === -1 && roll === 6) list.push(idx);
-    else if (pos >= 0 && pos + roll <= LAST_INDEX) list.push(idx);
-  });
-  return list;
 }
 
 io.on('connection', (socket) => {
@@ -122,7 +233,6 @@ io.on('connection', (socket) => {
     gameState.message = `Turn: ${assigned} (Roll Dice)`;
   }
 
-  // Start the timer once a 2nd player joins an active match
   if (!turnTimer && !gameState.gameOver && active.length >= 2) {
     startTurnTimer();
   }
@@ -176,57 +286,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    const roll = gameState.pendingRoll;
-    const currentPos = gameState.tokens[color][tokenIndex];
-    const newPos = currentPos === -1 ? 0 : currentPos + roll;
-    gameState.tokens[color][tokenIndex] = newPos;
-
-    // Check captures across all 3 opponent colors outside safe squares
-    const capturedColors = [];
-    const myGlobal = toGlobalIndex(color, newPos);
-
-    if (myGlobal !== null && !SAFE_INDICES.has(myGlobal)) {
-      COLORS.forEach((other) => {
-        if (other === color) return;
-        gameState.tokens[other].forEach((oppPos, j) => {
-          if (toGlobalIndex(other, oppPos) === myGlobal) {
-            gameState.tokens[other][j] = -1;
-            if (!capturedColors.includes(other)) capturedColors.push(other);
-          }
-        });
-      });
-    }
-
-    gameState.pendingRoll = null;
-    gameState.movableIndices = [];
-
-    if (gameState.tokens[color].every((p) => p === LAST_INDEX)) {
-      gameState.gameOver = true;
-      gameState.message = `${color} WINS! ★`;
-      clearTurnTimer();
-      broadcastState();
-      return;
-    }
-
-    const reachedHome = newPos === LAST_INDEX;
-    const bonusTurn = roll === 6 || capturedColors.length > 0 || reachedHome;
-
-    if (bonusTurn) {
-      if (capturedColors.length > 0) {
-        gameState.message = `${color} captured ${capturedColors.join(' & ')}! Roll again!`;
-      } else if (reachedHome) {
-        gameState.message = `${color} got a token home! Roll again!`;
-      } else {
-        gameState.message = `${color} rolled 6! Roll again!`;
-      }
-    } else {
-      const next = nextActiveColor(color);
-      gameState.currentTurn = next;
-      gameState.message = `Turn: ${next} (Roll Dice)`;
-    }
-
-    startTurnTimer();
-    broadcastState();
+    performMove(color, tokenIndex, false);
   });
 
   socket.on('resetGame', () => {
