@@ -118,8 +118,11 @@
 
     .fee-row {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
+    }
+    @media (max-width: 420px) {
+      .fee-row { grid-template-columns: repeat(2, 1fr); }
     }
     .fee-pill {
       padding: 9px 6px;
@@ -452,9 +455,14 @@
 
         <span class="field-label">Match Fee (KES)</span>
         <div class="fee-row" id="feeRow">
+          <button type="button" class="fee-pill" data-fee="10">KES 10</button>
+          <button type="button" class="fee-pill" data-fee="20">KES 20</button>
+          <button type="button" class="fee-pill" data-fee="40">KES 40</button>
           <button type="button" class="fee-pill active" data-fee="50">KES 50</button>
-          <button type="button" class="fee-pill" data-fee="100">KES 100</button>
-          <button type="button" class="fee-pill" data-fee="200">KES 200</button>
+          <button type="button" class="fee-pill" data-fee="80">KES 80</button>
+          <button type="button" class="fee-pill" data-fee="250">KES 250</button>
+          <button type="button" class="fee-pill" data-fee="500">KES 500</button>
+          <button type="button" class="fee-pill" data-fee="1000">KES 1,000</button>
         </div>
       </div>
 
@@ -605,8 +613,8 @@
     function updateFeeLabels() {
       const win2 = Math.round(selectedFee * 2 * 0.9);
       const win4 = Math.round(selectedFee * 4 * 0.9);
-      cta2Text.textContent = `Play • Win KES ${win2}`;
-      cta4Text.textContent = `Play • Win KES ${win4}`;
+      cta2Text.textContent = `Play • Win KES ${win2.toLocaleString()}`;
+      cta4Text.textContent = `Play • Win KES ${win4.toLocaleString()}`;
     }
 
     document.querySelectorAll('.fee-pill').forEach((btn) => {
@@ -787,7 +795,7 @@
 
       roomBadge.textContent = `${mode}P • ${roomId}`;
       roleBadge.textContent = `${myName} (${myColor})`;
-      potBadge.textContent = `Fee: KES ${fee} • Pot: KES ${fee * mode}`;
+      potBadge.textContent = `Fee: KES ${fee.toLocaleString()} • Pot: KES ${(fee * mode).toLocaleString()}`;
 
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
@@ -809,7 +817,7 @@
 
       const activeCount = (state.activeColors || []).length;
       const pot = state.fee * state.mode;
-      potBadge.textContent = `Fee: KES ${state.fee} • Pot: KES ${pot}`;
+      potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
 
       diceBox.textContent = state.lastRoll;
       turnInfo.textContent = state.message;
