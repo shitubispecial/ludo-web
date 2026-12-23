@@ -1385,17 +1385,21 @@
     let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
     let currentMatchStarted = false;
     let currentActiveCount = 0;
+    let currentTurnColor = null;
     let currentDeadline = null;
     let currentCountdownDeadline = null;
     let currentStartSeq = 0;
     let lastCountdownTickKey = null;
+    let lastTimerWarnKey = null;
     let lastGoSeq = 0;
     let goFlashTimeout = null;
     let serverClockOffset = 0;
     let noticeTimer = null;
+    let previousTokens = null;
 
     // Dice animation & roll sync state
     const ROLL_ANIM_MS = 680;
+    const LAST_INDEX = 57;
     const DICE_FACE_ROTATIONS = {
       1: 'rotateX(0deg) rotateY(0deg)',
       2: 'rotateX(0deg) rotateY(-90deg)',
@@ -1555,6 +1559,24 @@
       return audioCtx;
     }
 
+    function runWithAudio(fn) {
+      if (!soundEnabled) return;
+      const ctx = unlockAudio();
+      if (!ctx) return;
+
+      const exec = () => {
+        try {
+          fn(ctx);
+        } catch (e) {}
+      };
+
+      if (ctx.state === 'running') {
+        exec();
+      } else {
+        ctx.resume().then(exec).catch(() => {});
+      }
+    }
+
     function toggleSound() {
       soundEnabled = !soundEnabled;
       try {
@@ -1570,37 +1592,25 @@
     lobbySoundBtn.addEventListener('click', toggleSound);
     gameSoundBtn.addEventListener('click', toggleSound);
 
-    // Keep audio unlocked on any tap/click so sounds play automatically when a match fills or rolls
+    // Keep audio unlocked on any tap/click so sounds play automatically when a match fills, rolls, or moves
     document.addEventListener('pointerdown', unlockAudio, { passive: true });
     document.addEventListener('touchstart', unlockAudio, { passive: true });
 
     function playTone(freq, duration, startDelay = 0, volume = 0.24, type = 'triangle') {
-      if (!soundEnabled) return;
-      const ctx = unlockAudio();
-      if (!ctx) return;
-
-      const schedule = () => {
-        try {
-          const now = ctx.currentTime + startDelay;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + duration + 0.02);
-        } catch (e) {}
-      };
-
-      if (ctx.state === 'running') {
-        schedule();
-      } else {
-        ctx.resume().then(schedule).catch(() => {});
-      }
+      runWithAudio((ctx) => {
+        const now = ctx.currentTime + startDelay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      });
     }
 
     function getDiceNoiseBuffer(ctx) {
@@ -1658,11 +1668,7 @@
     }
 
     function playDiceRollSound() {
-      if (!soundEnabled) return;
-      const ctx = unlockAudio();
-      if (!ctx) return;
-
-      const schedule = () => {
+      runWithAudio((ctx) => {
         const start = ctx.currentTime + 0.01;
         // Rapid tumbling bounces slowing down over ~600ms
         const hits = [
@@ -1679,28 +1685,148 @@
         hits.forEach(([delay, vol]) => {
           playDiceClack(ctx, start + delay, vol);
         });
-      };
-
-      if (ctx.state === 'running') {
-        schedule();
-      } else {
-        ctx.resume().then(schedule).catch(() => {});
-      }
+      });
     }
 
     function playDiceLandSound() {
-      if (!soundEnabled) return;
-      const ctx = unlockAudio();
-      if (!ctx) return;
-
-      const schedule = () => {
+      runWithAudio((ctx) => {
         playDiceClack(ctx, ctx.currentTime + 0.005, 0.26);
-      };
+      });
+    }
 
-      if (ctx.state === 'running') {
-        schedule();
+    function playTokenMoveSound(steps = 1, exitedYard = false, baseDelay = 0) {
+      runWithAudio((ctx) => {
+        const start = ctx.currentTime + baseDelay;
+
+        if (exitedYard) {
+          // Bright bouncy pop for entering the board from the yard
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, start);
+          osc.frequency.exponentialRampToValueAtTime(640, start + 0.075);
+
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.24, start + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.12);
+          return;
+        }
+
+        // Crisp wooden/plastic board hop taps for each square moved
+        const hops = Math.min(6, Math.max(1, steps));
+        for (let i = 0; i < hops; i++) {
+          const when = start + i * 0.055;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const pitch = 430 + i * 32;
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(pitch, when);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 0.54, when + 0.042);
+
+          gain.gain.setValueAtTime(0.0001, when);
+          gain.gain.linearRampToValueAtTime(0.18, when + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.048);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(when);
+          osc.stop(when + 0.054);
+        }
+      });
+    }
+
+    function playCaptureSound(baseDelay = 0) {
+      runWithAudio((ctx) => {
+        const start = ctx.currentTime + baseDelay;
+
+        // 1. Punchy impact thud
+        const thud = ctx.createOscillator();
+        const thudGain = ctx.createGain();
+        thud.type = 'sawtooth';
+        thud.frequency.setValueAtTime(220, start);
+        thud.frequency.exponentialRampToValueAtTime(62, start + 0.13);
+
+        const thudFilter = ctx.createBiquadFilter();
+        thudFilter.type = 'lowpass';
+        thudFilter.frequency.setValueAtTime(680, start);
+
+        thudGain.gain.setValueAtTime(0.0001, start);
+        thudGain.gain.linearRampToValueAtTime(0.28, start + 0.006);
+        thudGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+
+        thud.connect(thudFilter);
+        thudFilter.connect(thudGain);
+        thudGain.connect(ctx.destination);
+        thud.start(start);
+        thud.stop(start + 0.16);
+
+        // 2. Crisp hit noise burst
+        const noise = ctx.createBufferSource();
+        noise.buffer = getDiceNoiseBuffer(ctx);
+        const noiseFilter = ctx.createBiquadFilter();
+        noiseFilter.type = 'bandpass';
+        noiseFilter.frequency.setValueAtTime(1100, start);
+        noiseFilter.Q.setValueAtTime(1.2, start);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, start);
+        noiseGain.gain.linearRampToValueAtTime(0.24, start + 0.004);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.05);
+
+        noise.connect(noiseFilter);
+        noiseFilter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(start);
+        noise.stop(start + 0.055);
+
+        // 3. Descending "knocked back to yard" whistle sweep
+        const slideStart = start + 0.06;
+        const slide = ctx.createOscillator();
+        const slideGain = ctx.createGain();
+        slide.type = 'triangle';
+        slide.frequency.setValueAtTime(580, slideStart);
+        slide.frequency.exponentialRampToValueAtTime(190, slideStart + 0.24);
+
+        slideGain.gain.setValueAtTime(0.0001, slideStart);
+        slideGain.gain.linearRampToValueAtTime(0.18, slideStart + 0.015);
+        slideGain.gain.exponentialRampToValueAtTime(0.0001, slideStart + 0.25);
+
+        slide.connect(slideGain);
+        slideGain.connect(ctx.destination);
+        slide.start(slideStart);
+        slide.stop(slideStart + 0.27);
+      });
+    }
+
+    function playReachHomeSound(baseDelay = 0) {
+      // Celebratory ascending arpeggio when a token finishes at the center star
+      playTone(523.25, 0.14, baseDelay + 0.00, 0.22, 'triangle'); // C5
+      playTone(659.25, 0.14, baseDelay + 0.09, 0.22, 'triangle'); // E5
+      playTone(783.99, 0.16, baseDelay + 0.18, 0.24, 'triangle'); // G5
+      playTone(1046.5, 0.34, baseDelay + 0.27, 0.26, 'triangle'); // C6
+      playTone(1318.5, 0.38, baseDelay + 0.29, 0.14, 'sine');     // E6 shimmer
+    }
+
+    function playLowTimerSound(secsLeft, isMyTurn) {
+      if (isMyTurn) {
+        // Urgent escalating alert when YOUR turn is about to auto-play
+        const freqMap = { 3: 620, 2: 740, 1: 880 };
+        const freq = freqMap[secsLeft] || 740;
+        playTone(freq, 0.09, 0, 0.18, 'square');
+        if (secsLeft === 1) {
+          playTone(988, 0.11, 0.13, 0.20, 'square');
+        }
       } else {
-        ctx.resume().then(schedule).catch(() => {});
+        // Softer warning tick when waiting on another player
+        const freqMap = { 3: 420, 2: 470, 1: 520 };
+        const freq = freqMap[secsLeft] || 470;
+        playTone(freq, 0.07, 0, 0.09, 'triangle');
       }
     }
 
@@ -1731,6 +1857,64 @@
       } else {
         playTone(349.23, 0.18, 0, 0.18, 'triangle');    // F4
         playTone(261.63, 0.30, 0.16, 0.18, 'triangle'); // C4
+      }
+    }
+
+    /* ---------- Token Diff Helper for Game Sounds ---------- */
+    function cloneTokens(tokens) {
+      const copy = {};
+      if (!tokens) return copy;
+      ALL_COLORS.forEach((color) => {
+        if (Array.isArray(tokens[color])) {
+          copy[color] = [...tokens[color]];
+        }
+      });
+      return copy;
+    }
+
+    function detectAndPlayMoveSounds(prevTokens, nextTokens, modeColors, baseDelay = 0) {
+      let movedCount = 0;
+      let maxSteps = 0;
+      let exitedYard = false;
+      let captured = false;
+      let reachedHome = false;
+
+      (modeColors || ALL_COLORS).forEach((color) => {
+        const prevList = prevTokens[color] || [];
+        const nextList = nextTokens[color] || [];
+        const len = Math.min(prevList.length, nextList.length);
+
+        for (let i = 0; i < len; i++) {
+          const prevPos = prevList[i];
+          const nextPos = nextList[i];
+          if (prevPos === nextPos) continue;
+
+          if (prevPos === -1 && nextPos >= 0) {
+            movedCount += 1;
+            exitedYard = true;
+          } else if (prevPos >= 0 && nextPos > prevPos) {
+            movedCount += 1;
+            maxSteps = Math.max(maxSteps, nextPos - prevPos);
+            if (prevPos < LAST_INDEX && nextPos === LAST_INDEX) {
+              reachedHome = true;
+            }
+          } else if (prevPos >= 0 && nextPos === -1) {
+            captured = true;
+          }
+        }
+      });
+
+      // Ignore board resets when no token moved forward
+      if (movedCount === 0) return;
+
+      const hopCount = exitedYard ? 1 : Math.min(6, Math.max(1, maxSteps));
+      playTokenMoveSound(hopCount, exitedYard, baseDelay);
+
+      const followDelay = baseDelay + (exitedYard ? 0.11 : Math.min(0.32, hopCount * 0.055 + 0.03));
+      if (captured) {
+        playCaptureSound(followDelay);
+      } else if (reachedHome) {
+        playReachHomeSound(followDelay);
       }
     }
 
@@ -1805,7 +1989,7 @@
           diceCube.classList.remove('rolling');
           diceStage.classList.remove('rolling');
           rollBtn.classList.remove('is-rolling');
-          if (latestAppliedState) applyStateUpdate(latestAppliedState);
+          if (latestAppliedState) applyStateUpdate(latestAppliedState, false);
         }
       }, 1600);
     }
@@ -1828,10 +2012,10 @@
       diceStage.classList.remove('rolling');
       rollBtn.classList.remove('is-rolling');
 
-      if (nextState) {
-        applyStateUpdate(nextState);
-      }
       playDiceLandSound();
+      if (nextState) {
+        applyStateUpdate(nextState, true);
+      }
       triggerDiceLandedPop();
     }
 
@@ -1858,12 +2042,15 @@
       myColor = null;
       currentMatchStarted = false;
       currentActiveCount = 0;
+      currentTurnColor = null;
       currentDeadline = null;
       currentCountdownDeadline = null;
       currentStartSeq = 0;
       lastCountdownTickKey = null;
+      lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      previousTokens = null;
       latestAppliedState = null;
       cornerLabels.innerHTML = '';
       clearDiceAnimTimers();
@@ -2320,6 +2507,7 @@
         timerBox.classList.remove('warning', 'urgent');
         timerFill.style.width = '0%';
         timerFill.classList.remove('warning', 'urgent');
+        lastTimerWarnKey = null;
         return;
       }
 
@@ -2337,6 +2525,21 @@
       timerBox.classList.toggle('urgent', isUrgent);
       timerFill.classList.toggle('warning', isWarning);
       timerFill.classList.toggle('urgent', isUrgent);
+
+      if (
+        inRoom &&
+        currentMatchStarted &&
+        !currentCountdownDeadline &&
+        currentActiveCount >= 2 &&
+        secsLeft >= 1 &&
+        secsLeft <= 3
+      ) {
+        const warnKey = `${currentDeadline}-${secsLeft}`;
+        if (lastTimerWarnKey !== warnKey) {
+          lastTimerWarnKey = warnKey;
+          playLowTimerSound(secsLeft, currentTurnColor === myColor);
+        }
+      }
     }
 
     setInterval(() => {
@@ -2469,7 +2672,7 @@
       });
     }
 
-    function applyStateUpdate(state) {
+    function applyStateUpdate(state, afterDiceLand = false) {
       latestAppliedState = state;
       if (!inRoom || state.roomId !== myRoomId) return;
       if (!document.getElementById('cell-0-0')) drawBoard();
@@ -2478,14 +2681,27 @@
         serverClockOffset = state.serverTime - Date.now();
       }
 
+      const prevTokens = previousTokens;
+      previousTokens = cloneTokens(state.tokens);
+
       const activeCount = (state.activeColors || []).length;
       currentMatchStarted = Boolean(state.started);
       currentActiveCount = activeCount;
+      currentTurnColor = state.currentTurn || null;
 
       const wasCountingDown = Boolean(currentCountdownDeadline);
       currentStartSeq = state.startSeq || 0;
       currentCountdownDeadline = state.countdownDeadline || null;
       currentDeadline = state.turnDeadline || null;
+
+      if (prevTokens && state.started && !state.gameOver) {
+        detectAndPlayMoveSounds(
+          prevTokens,
+          state.tokens,
+          state.colors || ALL_COLORS,
+          afterDiceLand ? 0.14 : 0
+        );
+      }
 
       if (currentCountdownDeadline) {
         updateCountdownUI();
@@ -2569,12 +2785,15 @@
       selectedFee = fee;
       currentMatchStarted = false;
       currentActiveCount = 1;
+      currentTurnColor = null;
       currentDeadline = null;
       currentCountdownDeadline = null;
       currentStartSeq = 0;
       lastCountdownTickKey = null;
+      lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      previousTokens = null;
       latestAppliedState = null;
       clearDiceAnimTimers();
       setDiceFace(1);
@@ -2612,10 +2831,10 @@
 
       const incomingSeq = Number(state.rollSeq || 0);
 
-      // Initial snapshot when joining a room — don't animate an old roll
+      // Initial snapshot when joining a room — don't animate an old roll or play old move sounds
       if (lastSeenRollSeq === null) {
         lastSeenRollSeq = incomingSeq;
-        applyStateUpdate(state);
+        applyStateUpdate(state, false);
         return;
       }
 
@@ -2644,7 +2863,7 @@
         return;
       }
 
-      applyStateUpdate(state);
+      applyStateUpdate(state, false);
     });
 
     rollBtn.addEventListener('click', () => {
