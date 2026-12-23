@@ -676,6 +676,99 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
+    /* ---------- Opponent Mini Dice Layer (Center of Each Opponent Box) ---------- */
+    #opponentDiceLayer {
+      position: absolute;
+      inset: 4px;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .opp-dice-box {
+      --opp-die: clamp(26px, 8.2vw, 38px);
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: calc(var(--opp-die) + 10px);
+      height: calc(var(--opp-die) + 10px);
+      border-radius: 11px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      opacity: 0.35;
+      transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .opp-dice-box.pos-tl { top: 20%; left: 20%; }
+    .opp-dice-box.pos-tr { top: 20%; left: 80%; }
+    .opp-dice-box.pos-br { top: 80%; left: 80%; }
+
+    .opp-dice-box.color-red    { --turn-border: #ff6b6b; --turn-glow: rgba(231, 76, 60, 0.75); }
+    .opp-dice-box.color-green  { --turn-border: #55efc4; --turn-glow: rgba(46, 204, 113, 0.75); }
+    .opp-dice-box.color-yellow { --turn-border: #f9e79f; --turn-glow: rgba(241, 196, 15, 0.85); }
+    .opp-dice-box.color-blue   { --turn-border: #74b9ff; --turn-glow: rgba(52, 152, 219, 0.75); }
+
+    .opp-dice-box.online {
+      opacity: 0.85;
+    }
+    .opp-dice-box.is-turn {
+      opacity: 1;
+      border-color: var(--turn-border, #f1c40f);
+      animation: oppTurnPulse 1s ease-in-out infinite alternate;
+    }
+    @keyframes oppTurnPulse {
+      from { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15), 0 0 8px var(--turn-glow, rgba(241, 196, 15, 0.5)); }
+      to   { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.28), 0 0 18px var(--turn-glow, rgba(241, 196, 15, 0.85)); }
+    }
+    .opp-dice-box.is-rolling {
+      opacity: 1;
+      border-color: #e94560;
+      box-shadow: 0 0 16px rgba(233, 69, 96, 0.75);
+      animation: none;
+    }
+    .opp-dice-box.has-rolled {
+      opacity: 1;
+      border-color: #fff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+      animation: none;
+    }
+
+    .opp-dice-stage {
+      width: var(--opp-die);
+      height: var(--opp-die);
+      perspective: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .opp-dice-stage.rolling {
+      animation: oppDiceBounce 0.68s ease-in-out infinite;
+    }
+    .opp-dice-stage.landed {
+      animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
+    }
+    @keyframes oppDiceBounce {
+      0%   { transform: translateY(0) scale(1); }
+      20%  { transform: translateY(-9px) scale(1.1); }
+      45%  { transform: translateY(-2px) scale(1.04); }
+      68%  { transform: translateY(-7px) scale(1.07); }
+      88%  { transform: translateY(-1px) scale(1.02); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .opp-dice-cube {
+      position: relative;
+      width: var(--opp-die);
+      height: var(--opp-die);
+      transform-style: preserve-3d;
+      transform: rotateX(0deg) rotateY(0deg);
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.25, 1);
+    }
+    .opp-dice-cube.rolling {
+      transition: none;
+      animation: diceSpin 0.68s linear infinite;
+    }
+
     /* ---------- Token Hop Animation Layer ---------- */
     #tokenAnimLayer {
       position: absolute;
@@ -916,7 +1009,7 @@
       to   { transform: scale(1.08); }
     }
 
-    /* ---------- Real 3D Dice Button ---------- */
+    /* ---------- Real 3D Player Dice Button ---------- */
     .dice-control {
       display: flex;
       flex-direction: column;
@@ -938,7 +1031,7 @@
       cursor: pointer;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
-      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     }
     .dice-btn:hover:not(:disabled) {
       transform: translateY(-2px);
@@ -948,7 +1041,12 @@
     }
     .dice-btn:disabled {
       cursor: not-allowed;
-      opacity: 0.8;
+      opacity: 0.55;
+    }
+    .dice-btn.just-rolled {
+      opacity: 1;
+      border-color: rgba(241, 196, 15, 0.8);
+      box-shadow: 0 0 12px rgba(241, 196, 15, 0.35);
     }
     .dice-btn.can-roll {
       opacity: 1;
@@ -1045,6 +1143,21 @@
     .dice-face.face-5 { transform: rotateY(-90deg) translateZ(29px); }
     .dice-face.face-6 { transform: rotateY(180deg) translateZ(29px); }
 
+    /* Proportional face sizing & 3D depth for opponents' mini dice */
+    .opp-dice-box .dice-face {
+      width: var(--opp-die);
+      height: var(--opp-die);
+      border-radius: calc(var(--opp-die) * 0.19);
+      padding: calc(var(--opp-die) * 0.13);
+      gap: 1px;
+    }
+    .opp-dice-box .dice-face.face-1 { transform: rotateY(0deg)   translateZ(calc(var(--opp-die) / 2)); }
+    .opp-dice-box .dice-face.face-2 { transform: rotateY(90deg)  translateZ(calc(var(--opp-die) / 2)); }
+    .opp-dice-box .dice-face.face-3 { transform: rotateX(90deg)  translateZ(calc(var(--opp-die) / 2)); }
+    .opp-dice-box .dice-face.face-4 { transform: rotateX(-90deg) translateZ(calc(var(--opp-die) / 2)); }
+    .opp-dice-box .dice-face.face-5 { transform: rotateY(-90deg) translateZ(calc(var(--opp-die) / 2)); }
+    .opp-dice-box .dice-face.face-6 { transform: rotateY(180deg) translateZ(calc(var(--opp-die) / 2)); }
+
     .pip {
       width: 11px;
       height: 11px;
@@ -1056,6 +1169,14 @@
       width: 14px;
       height: 14px;
       background: radial-gradient(circle at 35% 35%, #ff6b6b 0%, #c0392b 100%);
+    }
+    .opp-dice-box .pip {
+      width: calc(var(--opp-die) * 0.19);
+      height: calc(var(--opp-die) * 0.19);
+    }
+    .opp-dice-box .pip.red-pip {
+      width: calc(var(--opp-die) * 0.25);
+      height: calc(var(--opp-die) * 0.25);
     }
 
     /* Authentic 3x3 pip positions */
@@ -1342,6 +1463,7 @@
     <div class="board-wrap">
       <div id="board"></div>
       <div id="cornerLabels" aria-hidden="true"></div>
+      <div id="opponentDiceLayer" aria-hidden="true"></div>
       <div id="tokenAnimLayer" aria-hidden="true"></div>
       <div id="countdownOverlay" aria-live="assertive">
         <div id="countdownLabel">GAME READY!</div>
@@ -1455,7 +1577,7 @@
     let noticeTimer = null;
     let previousTokens = null;
 
-    // Dice animation & roll sync state
+    // Dice animation & per-player roll sync state
     const ROLL_ANIM_MS = 680;
     const LAST_INDEX = 57;
     const DICE_FACE_ROTATIONS = {
@@ -1468,10 +1590,15 @@
     };
     let lastSeenRollSeq = null;
     let isDiceRolling = false;
+    let activeRollingColor = null;
+    let myLastRoll = 1;
+    let opponentLastRolls = {};
+    let opponentDiceEls = {};
     let rollStartedAt = 0;
     let rollFinishTimer = null;
     let rollFallbackTimer = null;
     let landedPopTimer = null;
+    let landedPopStage = null;
     let pendingStateUpdate = null;
     let latestAppliedState = null;
 
@@ -1537,6 +1664,7 @@
 
     const board = document.getElementById('board');
     const cornerLabels = document.getElementById('cornerLabels');
+    const opponentDiceLayer = document.getElementById('opponentDiceLayer');
     const tokenAnimLayer = document.getElementById('tokenAnimLayer');
     const countdownOverlay = document.getElementById('countdownOverlay');
     const countdownLabel = document.getElementById('countdownLabel');
@@ -1592,6 +1720,116 @@
 
         slot.appendChild(pill);
         cornerLabels.appendChild(slot);
+      });
+    }
+
+    /* ---------- Opponent Mini Dice Helpers ---------- */
+    function buildDiceFacesMarkup() {
+      return `
+        <span class="dice-face face-1">
+          <span class="pip red-pip p-c"></span>
+        </span>
+        <span class="dice-face face-2">
+          <span class="pip p-tr"></span>
+          <span class="pip p-bl"></span>
+        </span>
+        <span class="dice-face face-3">
+          <span class="pip p-tr"></span>
+          <span class="pip p-c"></span>
+          <span class="pip p-bl"></span>
+        </span>
+        <span class="dice-face face-4">
+          <span class="pip p-tl"></span>
+          <span class="pip p-tr"></span>
+          <span class="pip p-bl"></span>
+          <span class="pip p-br"></span>
+        </span>
+        <span class="dice-face face-5">
+          <span class="pip p-tl"></span>
+          <span class="pip p-tr"></span>
+          <span class="pip p-c"></span>
+          <span class="pip p-bl"></span>
+          <span class="pip p-br"></span>
+        </span>
+        <span class="dice-face face-6">
+          <span class="pip p-tl"></span>
+          <span class="pip p-tr"></span>
+          <span class="pip p-ml"></span>
+          <span class="pip p-mr"></span>
+          <span class="pip p-bl"></span>
+          <span class="pip p-br"></span>
+        </span>
+      `;
+    }
+
+    function clearOpponentDice() {
+      opponentDiceLayer.innerHTML = '';
+      opponentDiceEls = {};
+      opponentLastRolls = {};
+    }
+
+    function buildOpponentDice(modeOrColors) {
+      opponentDiceLayer.innerHTML = '';
+      opponentDiceEls = {};
+
+      const allowedSet = new Set(
+        Array.isArray(modeOrColors)
+          ? modeOrColors
+          : modeOrColors === 4
+            ? ALL_COLORS
+            : ['Red', 'Yellow']
+      );
+      const map = CORNER_ORDER[myColor] || CORNER_ORDER.Blue;
+
+      // Only place mini dice in opponents' boxes (never in 'bl', which is myColor's box)
+      ['tl', 'tr', 'br'].forEach((pos) => {
+        const color = map[pos];
+        if (!color || color === myColor || !allowedSet.has(color)) return;
+
+        const box = document.createElement('div');
+        box.className = `opp-dice-box pos-${pos} color-${color.toLowerCase()}`;
+        box.setAttribute('aria-label', `${color} dice`);
+
+        const stage = document.createElement('span');
+        stage.className = 'opp-dice-stage';
+
+        const cube = document.createElement('span');
+        cube.className = 'opp-dice-cube';
+        cube.innerHTML = buildDiceFacesMarkup();
+
+        const startFace = opponentLastRolls[color] || 1;
+        cube.style.transform = DICE_FACE_ROTATIONS[startFace];
+
+        stage.appendChild(cube);
+        box.appendChild(stage);
+        opponentDiceLayer.appendChild(box);
+        opponentDiceEls[color] = { box, stage, cube };
+      });
+    }
+
+    function updateOpponentDiceUI(state) {
+      const activeSet = new Set(state.activeColors || []);
+      const names = state.playerNames || {};
+      const matchLive =
+        Boolean(state.started) &&
+        !state.countdownDeadline &&
+        !state.gameOver &&
+        activeSet.size >= 2;
+
+      Object.entries(opponentDiceEls).forEach(([color, entry]) => {
+        const isOnline = activeSet.has(color);
+        const isTurn = matchLive && state.currentTurn === color;
+        const isRollingThis = isDiceRolling && activeRollingColor === color;
+        const hasRolled = isTurn && !isRollingThis && state.pendingRoll !== null;
+
+        entry.box.classList.toggle('online', isOnline);
+        entry.box.classList.toggle('is-turn', isTurn && !hasRolled && !isRollingThis);
+        entry.box.classList.toggle('has-rolled', hasRolled);
+        entry.box.classList.toggle('is-rolling', isRollingThis);
+
+        const shownFace = opponentLastRolls[color] || 1;
+        const oppName = names[color] || color;
+        entry.box.setAttribute('aria-label', `${oppName} dice showing ${shownFace}`);
       });
     }
 
@@ -2318,7 +2556,27 @@
       return item.el;
     }
 
-    /* ---------- 3D Dice Animation Controller ---------- */
+    /* ---------- Per-Player 3D Dice Animation Controller ---------- */
+    function getDiceTarget(color) {
+      if (color === myColor) {
+        return { isMine: true, container: rollBtn, stage: diceStage, cube: diceCube };
+      }
+      const entry = opponentDiceEls[color];
+      if (!entry) return null;
+      return { isMine: false, container: entry.box, stage: entry.stage, cube: entry.cube };
+    }
+
+    function stopDiceSpinClasses() {
+      diceCube.classList.remove('rolling');
+      diceStage.classList.remove('rolling', 'landed');
+      rollBtn.classList.remove('is-rolling', 'can-roll', 'just-rolled');
+      Object.values(opponentDiceEls).forEach((entry) => {
+        entry.cube.classList.remove('rolling');
+        entry.stage.classList.remove('rolling', 'landed');
+        entry.box.classList.remove('is-rolling');
+      });
+    }
+
     function clearDiceAnimTimers() {
       if (rollFinishTimer) {
         clearTimeout(rollFinishTimer);
@@ -2332,31 +2590,57 @@
         clearTimeout(landedPopTimer);
         landedPopTimer = null;
       }
+      landedPopStage = null;
       isDiceRolling = false;
+      activeRollingColor = null;
       pendingStateUpdate = null;
-      diceCube.classList.remove('rolling');
-      diceStage.classList.remove('rolling', 'landed');
-      rollBtn.classList.remove('is-rolling', 'can-roll');
+      stopDiceSpinClasses();
     }
 
-    function setDiceFace(val) {
+    function setDiceFaceForColor(color, val) {
       const face = Number(val);
-      diceCube.style.transform = DICE_FACE_ROTATIONS[face] || DICE_FACE_ROTATIONS[1];
-      rollBtn.setAttribute('aria-label', face >= 1 && face <= 6 ? `Roll dice (showing ${face})` : 'Roll dice');
+      const safeFace = face >= 1 && face <= 6 ? face : 1;
+      const rot = DICE_FACE_ROTATIONS[safeFace];
+
+      if (color === myColor) {
+        myLastRoll = safeFace;
+        diceCube.style.transform = rot;
+        rollBtn.setAttribute('aria-label', `Roll dice (showing ${safeFace})`);
+        return;
+      }
+
+      if (!color) return;
+      opponentLastRolls[color] = safeFace;
+      const entry = opponentDiceEls[color];
+      if (entry) {
+        entry.cube.style.transform = rot;
+      }
     }
 
-    function triggerDiceLandedPop() {
-      diceStage.classList.remove('landed');
-      void diceStage.offsetWidth;
-      diceStage.classList.add('landed');
+    function triggerDiceLandedPop(color) {
+      const target = getDiceTarget(color);
+      if (!target) return;
+
+      if (landedPopStage && landedPopStage !== target.stage) {
+        landedPopStage.classList.remove('landed');
+      }
+      target.stage.classList.remove('landed');
+      void target.stage.offsetWidth;
+      target.stage.classList.add('landed');
+      landedPopStage = target.stage;
+
       if (landedPopTimer) clearTimeout(landedPopTimer);
       landedPopTimer = setTimeout(() => {
-        diceStage.classList.remove('landed');
+        if (landedPopStage) landedPopStage.classList.remove('landed');
+        landedPopStage = null;
         landedPopTimer = null;
       }, 260);
     }
 
-    function startDiceRollAnimation() {
+    function startDiceRollAnimation(color) {
+      const targetColor = color || myColor;
+      const target = getDiceTarget(targetColor);
+
       if (rollFinishTimer) {
         clearTimeout(rollFinishTimer);
         rollFinishTimer = null;
@@ -2366,18 +2650,42 @@
         rollFallbackTimer = null;
       }
 
+      if (activeRollingColor && activeRollingColor !== targetColor) {
+        stopDiceSpinClasses();
+      }
+
       isDiceRolling = true;
+      activeRollingColor = targetColor;
       rollStartedAt = Date.now();
+
       rollBtn.disabled = true;
-      rollBtn.classList.remove('can-roll');
-      rollBtn.classList.add('is-rolling');
-      diceStage.classList.remove('landed');
-      diceStage.classList.add('rolling');
-      diceCube.classList.remove('rolling');
-      void diceCube.offsetWidth;
-      diceCube.classList.add('rolling');
-      diceHint.textContent = 'Rolling...';
-      diceHint.className = 'dice-hint rolling';
+      rollBtn.classList.remove('can-roll', 'just-rolled');
+
+      if (target) {
+        target.container.classList.add('is-rolling');
+        target.stage.classList.remove('landed');
+        target.stage.classList.add('rolling');
+        target.cube.classList.remove('rolling');
+        void target.cube.offsetWidth;
+        target.cube.classList.add('rolling');
+      }
+
+      if (targetColor === myColor) {
+        diceHint.textContent = 'Rolling...';
+        diceHint.className = 'dice-hint rolling';
+      } else {
+        const oppName =
+          (latestAppliedState &&
+            latestAppliedState.playerNames &&
+            latestAppliedState.playerNames[targetColor]) ||
+          targetColor;
+        diceHint.textContent = `${oppName} rolling...`;
+        diceHint.className = 'dice-hint';
+      }
+
+      if (latestAppliedState) {
+        updateOpponentDiceUI(latestAppliedState);
+      }
 
       playDiceRollSound();
 
@@ -2386,9 +2694,8 @@
         rollFallbackTimer = null;
         if (!pendingStateUpdate && isDiceRolling) {
           isDiceRolling = false;
-          diceCube.classList.remove('rolling');
-          diceStage.classList.remove('rolling');
-          rollBtn.classList.remove('is-rolling');
+          activeRollingColor = null;
+          stopDiceSpinClasses();
           if (latestAppliedState) applyStateUpdate(latestAppliedState, false);
         }
       }, 1600);
@@ -2405,18 +2712,21 @@
       }
 
       const nextState = pendingStateUpdate;
+      const finishedColor = activeRollingColor;
       pendingStateUpdate = null;
       isDiceRolling = false;
+      activeRollingColor = null;
 
-      diceCube.classList.remove('rolling');
-      diceStage.classList.remove('rolling');
-      rollBtn.classList.remove('is-rolling');
+      stopDiceSpinClasses();
 
       playDiceLandSound();
       if (nextState) {
         applyStateUpdate(nextState, true);
       }
-      triggerDiceLandedPop();
+      const popColor = (nextState && nextState.lastRolledBy) || finishedColor;
+      if (popColor) {
+        triggerDiceLandedPop(popColor);
+      }
     }
 
     /* ---------- Quit & Result Modals ---------- */
@@ -2450,9 +2760,11 @@
       lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      myLastRoll = 1;
       previousTokens = null;
       latestAppliedState = null;
       cornerLabels.innerHTML = '';
+      clearOpponentDice();
       cancelTokenAnimations();
       clearDiceAnimTimers();
       closeQuitModal();
@@ -3083,6 +3395,9 @@
       latestAppliedState = state;
       if (!inRoom || state.roomId !== myRoomId) return;
       if (!document.getElementById('cell-0-0')) drawBoard();
+      if (Object.keys(opponentDiceEls).length === 0) {
+        buildOpponentDice(state.colors || myMode);
+      }
 
       if (state.serverTime) {
         serverClockOffset = state.serverTime - Date.now();
@@ -3123,7 +3438,14 @@
       renderCornerLabels(state);
       updateSeatBar(state);
 
-      setDiceFace(state.lastRoll);
+      // Update only the dice belonging to the player who actually rolled
+      const rollNum = Number(state.lastRoll);
+      if (rollNum >= 1 && rollNum <= 6) {
+        const rollerColor = state.lastRolledBy || state.currentTurn;
+        setDiceFaceForColor(rollerColor, rollNum);
+      }
+      updateOpponentDiceUI(state);
+
       if (!currentCountdownDeadline) {
         turnInfo.textContent = state.message;
       }
@@ -3136,8 +3458,16 @@
         myColor === state.currentTurn &&
         state.pendingRoll === null;
 
+      const myPendingMove =
+        !state.gameOver &&
+        Boolean(state.started) &&
+        !state.countdownDeadline &&
+        myColor === state.currentTurn &&
+        state.pendingRoll !== null;
+
       rollBtn.disabled = !canRoll;
       rollBtn.classList.toggle('can-roll', canRoll);
+      rollBtn.classList.toggle('just-rolled', myPendingMove);
 
       if (canRoll) {
         diceHint.textContent =
@@ -3145,17 +3475,21 @@
             ? 'Bonus! Tap dice'
             : 'Tap dice to roll';
         diceHint.className = 'dice-hint ready';
-      } else if (state.pendingRoll !== null && myColor === state.currentTurn) {
+      } else if (myPendingMove) {
         diceHint.textContent = `Rolled ${state.lastRoll} • Move!`;
         diceHint.className = 'dice-hint ready';
       } else if (!state.started || state.countdownDeadline) {
         diceHint.textContent = 'Wait...';
         diceHint.className = 'dice-hint';
-      } else if (state.lastRoll !== '-') {
-        diceHint.textContent = `Rolled ${state.lastRoll}`;
+      } else if (state.currentTurn && state.currentTurn !== myColor) {
+        const oppName = (state.playerNames && state.playerNames[state.currentTurn]) || state.currentTurn;
+        diceHint.textContent =
+          state.pendingRoll !== null
+            ? `${oppName} rolled ${state.lastRoll}`
+            : `${oppName}'s turn`;
         diceHint.className = 'dice-hint';
       } else {
-        diceHint.textContent = `${state.currentTurn}'s turn`;
+        diceHint.textContent = 'Wait...';
         diceHint.className = 'dice-hint';
       }
     }
@@ -3200,11 +3534,13 @@
       lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      myLastRoll = 1;
       previousTokens = null;
       latestAppliedState = null;
+      clearOpponentDice();
       cancelTokenAnimations();
       clearDiceAnimTimers();
-      setDiceFace(1);
+      setDiceFaceForColor(myColor, 1);
       diceHint.textContent = 'Wait...';
       diceHint.className = 'dice-hint';
       closeQuitModal();
@@ -3215,6 +3551,7 @@
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
       drawBoard();
+      buildOpponentDice(mode);
       renderCornerLabels({
         colors: mode === 4 ? ALL_COLORS : ['Red', 'Yellow'],
         playerNames: { [color]: name }
@@ -3251,8 +3588,9 @@
         lastSeenRollSeq = incomingSeq;
         pendingStateUpdate = state;
 
-        if (!isDiceRolling) {
-          startDiceRollAnimation();
+        const rollerColor = state.lastRolledBy || state.currentTurn;
+        if (!isDiceRolling || activeRollingColor !== rollerColor) {
+          startDiceRollAnimation(rollerColor);
         } else if (rollFallbackTimer) {
           clearTimeout(rollFallbackTimer);
           rollFallbackTimer = null;
@@ -3277,12 +3615,12 @@
     rollBtn.addEventListener('click', () => {
       if (!inRoom || rollBtn.disabled || isDiceRolling) return;
       unlockAudio();
-      startDiceRollAnimation();
+      startDiceRollAnimation(myColor);
       socket.emit('rollDice');
     });
 
     syncSoundButtons();
-    setDiceFace(1);
+    diceCube.style.transform = DICE_FACE_ROTATIONS[1];
     updateBalanceUI(0, 'KES');
     syncFeeUI();
   </script>
