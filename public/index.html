@@ -584,20 +584,9 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
+      justify-content: space-between;
       gap: 8px;
-      width: min(94vw, 620px);
-    }
-    #topBar {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: center;
-      align-items: center;
-      background: #16213e;
-      padding: 8px 16px;
-      border-radius: 20px;
-      font-size: 0.86rem;
+      width: min(94vw, 480px);
     }
     #seatBar {
       display: flex;
@@ -1276,19 +1265,14 @@
   <!-- 2. Game Screen -->
   <div id="gameScreen">
     <div class="game-header">
-      <div id="topBar">
-        <span id="roomBadge">Room</span>
-        <span>|</span>
-        <span id="roleBadge">Connecting...</span>
-        <span>|</span>
-        <span id="potBadge">Fee: KES 50</span>
-      </div>
       <div class="balance-pill" id="gameBalancePill" aria-label="Wallet balance">
         <span class="balance-label">Bal</span>
         <span id="gameBalanceValue">KES 0.00</span>
       </div>
-      <button type="button" class="sound-btn" id="gameSoundBtn" aria-label="Toggle sound">🔊 On</button>
-      <button type="button" class="quit-btn" id="quitBtn" aria-label="Quit match">Quit</button>
+      <div class="header-right">
+        <button type="button" class="sound-btn" id="gameSoundBtn" aria-label="Toggle sound">🔊 On</button>
+        <button type="button" class="quit-btn" id="quitBtn" aria-label="Quit match">Quit</button>
+      </div>
     </div>
 
     <div id="seatBar">
@@ -1493,9 +1477,6 @@
     const diceStage = document.getElementById('diceStage');
     const diceCube = document.getElementById('diceCube');
     const diceHint = document.getElementById('diceHint');
-    const roomBadge = document.getElementById('roomBadge');
-    const roleBadge = document.getElementById('roleBadge');
-    const potBadge = document.getElementById('potBadge');
     const balanceValue = document.getElementById('balanceValue');
     const gameBalanceValue = document.getElementById('gameBalanceValue');
     const totalOnlinePill = document.getElementById('totalOnlinePill');
@@ -2519,9 +2500,6 @@
       renderCornerLabels(state);
       updateSeatBar(state);
 
-      const pot = state.fee * state.mode;
-      potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
-
       setDiceFace(state.lastRoll);
       if (!currentCountdownDeadline) {
         turnInfo.textContent = state.message;
@@ -2606,10 +2584,6 @@
       resultModal.classList.remove('show');
       hideCountdownOverlay();
       syncFeeUI();
-
-      roomBadge.textContent = `${mode}P • ${roomId}`;
-      roleBadge.textContent = `${myName} (${myColor})`;
-      potBadge.textContent = `Fee: KES ${fee.toLocaleString()} • Pot: KES ${(fee * mode).toLocaleString()}`;
 
       lobbyScreen.style.display = 'none';
       gameScreen.style.display = 'flex';
