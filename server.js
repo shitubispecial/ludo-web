@@ -16,6 +16,7 @@ const MODE_COLORS = {
 };
 const OFFSETS = { Red: 0, Green: 13, Yellow: 26, Blue: 39 };
 const ALLOWED_FEES = new Set([10, 20, 40, 50, 80, 250, 500, 1000]);
+const DEFAULT_BALANCE = 0; // Placeholder (KES) — will be loaded from Odoo later
 const LAST_INDEX = 57; // 0..50 shared track, 51..56 home lane, 57 center star
 const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const TURN_DURATION_MS = 15000; // 15 seconds
@@ -30,6 +31,10 @@ function createEmptyTokens() {
     Yellow: [-1, -1, -1, -1],
     Blue: [-1, -1, -1, -1]
   };
+}
+
+function sendBalance(socket, balance = DEFAULT_BALANCE) {
+  socket.emit('balanceUpdate', { balance, currency: 'KES' });
 }
 
 function getLobbyStats() {
@@ -328,6 +333,7 @@ function leaveCurrentRoom(socket) {
 }
 
 io.on('connection', (socket) => {
+  sendBalance(socket, DEFAULT_BALANCE);
   socket.emit('lobbyStats', getLobbyStats());
 
   socket.on('joinGame', (payload) => {
