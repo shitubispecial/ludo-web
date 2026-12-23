@@ -141,6 +141,8 @@ function serializeRoom(room) {
     tokens: room.tokens,
     currentTurn: room.currentTurn,
     lastRoll: room.lastRoll,
+    rollSeq: room.rollSeq,
+    lastRolledBy: room.lastRolledBy,
     pendingRoll: room.pendingRoll,
     consecutiveSixes: room.consecutiveSixes,
     movableIndices: room.movableIndices,
@@ -279,7 +281,7 @@ function startMatchCountdown(room) {
     if (!currentActive.includes(room.currentTurn)) {
       room.currentTurn = currentActive[0] || room.colors[0];
     }
-    room.message = `GO! Turn: ${room.currentTurn} (Roll Dice)`;
+    room.message = `GO! Turn: ${room.currentTurn} (Tap the dice)`;
 
     io.to(room.id).emit('matchStarted', { roomId: room.id, startSeq: seq });
     startTurnTimer(room);
@@ -307,6 +309,8 @@ function createNewRoom(mode, fee) {
     tokens: createEmptyTokens(),
     currentTurn: colors[0],
     lastRoll: '-',
+    rollSeq: 0,
+    lastRolledBy: null,
     pendingRoll: null,
     consecutiveSixes: 0,
     movableIndices: [],
@@ -487,7 +491,7 @@ function performMove(room, color, tokenIndex, isAuto = false) {
     room.currentTurn = next;
     room.message = isAuto
       ? `${prefix}${color} ${moveNote}. Turn: ${next}`
-      : `Turn: ${next} (Roll Dice)`;
+      : `Turn: ${next} (Tap the dice)`;
   }
 
   startTurnTimer(room);
@@ -533,6 +537,8 @@ function startTurnTimer(room) {
     // Case 2: Never rolled, auto-roll and check the three-sixes rule
     const roll = crypto.randomInt(1, 7);
     room.lastRoll = roll;
+    room.rollSeq += 1;
+    room.lastRolledBy = timedOut;
 
     if (roll === 6) {
       room.consecutiveSixes += 1;
@@ -614,6 +620,7 @@ function leaveCurrentRoom(socket) {
       room.started = false;
       room.tokens = createEmptyTokens();
       room.lastRoll = '-';
+      room.lastRolledBy = null;
       room.pendingRoll = null;
       room.movableIndices = [];
       room.consecutiveSixes = 0;
@@ -629,7 +636,7 @@ function leaveCurrentRoom(socket) {
       room.currentTurn = next;
       room.pendingRoll = null;
       room.movableIndices = [];
-      room.message = `${leavingColor} left. Turn: ${next} (Roll Dice)`;
+      room.message = `${leavingColor} left. Turn: ${next} (Tap the dice)`;
       startTurnTimer(room);
     }
     broadcastRoom(room);
@@ -689,7 +696,7 @@ function handleQuitGame(socket) {
         room.currentTurn = next;
         room.pendingRoll = null;
         room.movableIndices = [];
-        room.message = `${leavingColor} (${leavingName}) quit the match. Turn: ${next} (Roll Dice)`;
+        room.message = `${leavingColor} (${leavingName}) quit the match. Turn: ${next} (Tap the dice)`;
         startTurnTimer(room);
       } else {
         room.message = `${leavingColor} (${leavingName}) quit the match.`;
@@ -773,6 +780,8 @@ io.on('connection', (socket) => {
 
     const roll = crypto.randomInt(1, 7);
     room.lastRoll = roll;
+    room.rollSeq += 1;
+    room.lastRolledBy = color;
 
     if (roll === 6) {
       room.consecutiveSixes += 1;
