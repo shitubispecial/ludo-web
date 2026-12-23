@@ -572,19 +572,6 @@
       border-radius: 6px;
     }
 
-    /* ---------- Shared Buttons ---------- */
-    button.action-btn {
-      padding: 12px 22px;
-      font-size: 1.05rem;
-      background: #e94560;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    button.action-btn:hover { background: #ff5773; }
-    button.action-btn:disabled { background: #777; cursor: not-allowed; }
-
     /* ---------- Game Screen ---------- */
     #gameScreen {
       display: none;
@@ -830,10 +817,10 @@
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      gap: 14px;
+      gap: 12px 22px;
       background: #16213e;
-      padding: 12px 20px;
-      border-radius: 10px;
+      padding: 14px 20px 16px;
+      border-radius: 12px;
       width: min(94vw, 480px);
     }
     #turnInfo {
@@ -859,14 +846,14 @@
     #timerFill.urgent  { background: #e74c3c; }
 
     #timerBox {
-      min-width: 52px;
-      height: 46px;
-      padding: 0 8px;
+      min-width: 56px;
+      height: 50px;
+      padding: 0 10px;
       background: #0f3460;
       color: #fff;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       font-weight: bold;
-      border-radius: 8px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -883,18 +870,167 @@
       to   { transform: scale(1.08); }
     }
 
-    #diceBox {
-      width: 46px;
-      height: 46px;
-      background: #fff;
-      color: #111;
-      font-size: 1.5rem;
-      font-weight: bold;
-      border-radius: 8px;
+    /* ---------- Real 3D Dice Button ---------- */
+    .dice-control {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .dice-btn {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      padding: 0;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .dice-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .dice-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+    .dice-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.8;
+    }
+    .dice-btn.can-roll {
+      opacity: 1;
+      border-color: #f1c40f;
+      box-shadow: 0 0 0 3px rgba(241, 196, 15, 0.25), 0 0 20px rgba(241, 196, 15, 0.45);
+      animation: diceReadyPulse 1.1s ease-in-out infinite alternate;
+    }
+    .dice-btn.is-rolling {
+      opacity: 1;
+      border-color: #e94560;
+      box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+    }
+    @keyframes diceReadyPulse {
+      from {
+        box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.25), 0 0 12px rgba(241, 196, 15, 0.35);
+      }
+      to {
+        box-shadow: 0 0 0 5px rgba(241, 196, 15, 0.35), 0 0 26px rgba(241, 196, 15, 0.72);
+      }
+    }
+
+    .dice-stage {
+      width: 58px;
+      height: 58px;
+      perspective: 420px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
+    .dice-stage.rolling {
+      animation: diceBounce 0.68s ease-in-out infinite;
+    }
+    .dice-stage.landed {
+      animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
+    }
+    @keyframes diceBounce {
+      0%   { transform: translateY(0) scale(1); }
+      20%  { transform: translateY(-16px) scale(1.1); }
+      45%  { transform: translateY(-4px) scale(1.04); }
+      68%  { transform: translateY(-12px) scale(1.07); }
+      88%  { transform: translateY(-2px) scale(1.02); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    @keyframes diceLandPop {
+      0%   { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+
+    .dice-cube {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      transform-style: preserve-3d;
+      transform: rotateX(0deg) rotateY(0deg);
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.25, 1);
+    }
+    .dice-cube.rolling {
+      transition: none;
+      animation: diceSpin 0.68s linear infinite;
+    }
+    @keyframes diceSpin {
+      0%   { transform: rotateX(0deg)   rotateY(0deg)   rotateZ(0deg); }
+      25%  { transform: rotateX(190deg) rotateY(140deg) rotateZ(70deg); }
+      50%  { transform: rotateX(390deg) rotateY(300deg) rotateZ(150deg); }
+      75%  { transform: rotateX(560deg) rotateY(430deg) rotateZ(255deg); }
+      100% { transform: rotateX(720deg) rotateY(540deg) rotateZ(360deg); }
+    }
+
+    .dice-face {
+      position: absolute;
+      inset: 0;
+      width: 58px;
+      height: 58px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #ffffff 0%, #e6ebf2 100%);
+      border: 1.5px solid #cbd5e1;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.9),
+        inset 0 -3px 6px rgba(15, 23, 42, 0.16);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 8px;
+      gap: 2px;
+      place-items: center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .dice-face.face-1 { transform: rotateY(0deg)   translateZ(29px); }
+    .dice-face.face-2 { transform: rotateY(90deg)  translateZ(29px); }
+    .dice-face.face-3 { transform: rotateX(90deg)  translateZ(29px); }
+    .dice-face.face-4 { transform: rotateX(-90deg) translateZ(29px); }
+    .dice-face.face-5 { transform: rotateY(-90deg) translateZ(29px); }
+    .dice-face.face-6 { transform: rotateY(180deg) translateZ(29px); }
+
+    .pip {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #334155 0%, #0f172a 100%);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .pip.red-pip {
+      width: 14px;
+      height: 14px;
+      background: radial-gradient(circle at 35% 35%, #ff6b6b 0%, #c0392b 100%);
+    }
+
+    /* Authentic 3x3 pip positions */
+    .p-tl { grid-row: 1; grid-column: 1; }
+    .p-tr { grid-row: 1; grid-column: 3; }
+    .p-ml { grid-row: 2; grid-column: 1; }
+    .p-c  { grid-row: 2; grid-column: 2; }
+    .p-mr { grid-row: 2; grid-column: 3; }
+    .p-bl { grid-row: 3; grid-column: 1; }
+    .p-br { grid-row: 3; grid-column: 3; }
+
+    .dice-hint {
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: #94a3b8;
+      letter-spacing: 0.3px;
+      text-align: center;
+      min-height: 16px;
+    }
+    .dice-hint.ready { color: #f1c40f; }
+    .dice-hint.rolling { color: #ff8ca0; }
 
     /* ---------- Modals (Quit Confirm & Match Result) ---------- */
     .modal-backdrop {
@@ -1176,8 +1312,55 @@
       <div id="turnInfo">Waiting for players...</div>
       <div id="timerTrack"><div id="timerFill"></div></div>
       <div id="timerBox" title="Seconds left in this turn">--</div>
-      <div id="diceBox">-</div>
-      <button type="button" class="action-btn" id="rollBtn" disabled>Roll Dice</button>
+
+      <div class="dice-control">
+        <button type="button" class="dice-btn" id="rollBtn" aria-label="Roll dice" disabled>
+          <span class="dice-stage" id="diceStage">
+            <span class="dice-cube" id="diceCube">
+              <!-- Face 1 -->
+              <span class="dice-face face-1">
+                <span class="pip red-pip p-c"></span>
+              </span>
+              <!-- Face 2 -->
+              <span class="dice-face face-2">
+                <span class="pip p-tr"></span>
+                <span class="pip p-bl"></span>
+              </span>
+              <!-- Face 3 -->
+              <span class="dice-face face-3">
+                <span class="pip p-tr"></span>
+                <span class="pip p-c"></span>
+                <span class="pip p-bl"></span>
+              </span>
+              <!-- Face 4 -->
+              <span class="dice-face face-4">
+                <span class="pip p-tl"></span>
+                <span class="pip p-tr"></span>
+                <span class="pip p-bl"></span>
+                <span class="pip p-br"></span>
+              </span>
+              <!-- Face 5 -->
+              <span class="dice-face face-5">
+                <span class="pip p-tl"></span>
+                <span class="pip p-tr"></span>
+                <span class="pip p-c"></span>
+                <span class="pip p-bl"></span>
+                <span class="pip p-br"></span>
+              </span>
+              <!-- Face 6 -->
+              <span class="dice-face face-6">
+                <span class="pip p-tl"></span>
+                <span class="pip p-tr"></span>
+                <span class="pip p-ml"></span>
+                <span class="pip p-mr"></span>
+                <span class="pip p-bl"></span>
+                <span class="pip p-br"></span>
+              </span>
+            </span>
+          </span>
+        </button>
+        <div class="dice-hint" id="diceHint">Wait...</div>
+      </div>
     </div>
   </div>
 
@@ -1226,6 +1409,25 @@
     let goFlashTimeout = null;
     let serverClockOffset = 0;
     let noticeTimer = null;
+
+    // Dice animation & roll sync state
+    const ROLL_ANIM_MS = 680;
+    const DICE_FACE_ROTATIONS = {
+      1: 'rotateX(0deg) rotateY(0deg)',
+      2: 'rotateX(0deg) rotateY(-90deg)',
+      3: 'rotateX(-90deg) rotateY(0deg)',
+      4: 'rotateX(90deg) rotateY(0deg)',
+      5: 'rotateX(0deg) rotateY(90deg)',
+      6: 'rotateX(0deg) rotateY(180deg)'
+    };
+    let lastSeenRollSeq = null;
+    let isDiceRolling = false;
+    let rollStartedAt = 0;
+    let rollFinishTimer = null;
+    let rollFallbackTimer = null;
+    let landedPopTimer = null;
+    let pendingStateUpdate = null;
+    let latestAppliedState = null;
 
     const TURN_DURATION_MS = 15000;
     const ALL_COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
@@ -1287,8 +1489,10 @@
     const turnInfo = document.getElementById('turnInfo');
     const timerBox = document.getElementById('timerBox');
     const timerFill = document.getElementById('timerFill');
-    const diceBox = document.getElementById('diceBox');
     const rollBtn = document.getElementById('rollBtn');
+    const diceStage = document.getElementById('diceStage');
+    const diceCube = document.getElementById('diceCube');
+    const diceHint = document.getElementById('diceHint');
     const roomBadge = document.getElementById('roomBadge');
     const roleBadge = document.getElementById('roleBadge');
     const potBadge = document.getElementById('potBadge');
@@ -1340,6 +1544,7 @@
 
     /* ---------- Built-in Sound Effects (Web Audio API) ---------- */
     let audioCtx = null;
+    let diceNoiseBuffer = null;
     let soundEnabled = true;
 
     try {
@@ -1384,7 +1589,7 @@
     lobbySoundBtn.addEventListener('click', toggleSound);
     gameSoundBtn.addEventListener('click', toggleSound);
 
-    // Keep audio unlocked on any tap/click so sounds play automatically when a match fills
+    // Keep audio unlocked on any tap/click so sounds play automatically when a match fills or rolls
     document.addEventListener('pointerdown', unlockAudio, { passive: true });
     document.addEventListener('touchstart', unlockAudio, { passive: true });
 
@@ -1408,6 +1613,107 @@
           osc.start(now);
           osc.stop(now + duration + 0.02);
         } catch (e) {}
+      };
+
+      if (ctx.state === 'running') {
+        schedule();
+      } else {
+        ctx.resume().then(schedule).catch(() => {});
+      }
+    }
+
+    function getDiceNoiseBuffer(ctx) {
+      if (diceNoiseBuffer && diceNoiseBuffer.sampleRate === ctx.sampleRate) {
+        return diceNoiseBuffer;
+      }
+      const length = Math.floor(ctx.sampleRate * 0.05);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (length * 0.35));
+      }
+      diceNoiseBuffer = buffer;
+      return buffer;
+    }
+
+    function playDiceClack(ctx, when, intensity = 0.25) {
+      try {
+        // Crisp plastic-on-board filtered noise burst
+        const noise = ctx.createBufferSource();
+        noise.buffer = getDiceNoiseBuffer(ctx);
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400 + Math.random() * 1400, when);
+        filter.Q.setValueAtTime(1.8 + Math.random() * 1.2, when);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.0001, when);
+        noiseGain.gain.linearRampToValueAtTime(intensity, when + 0.003);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.042);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+        noise.start(when);
+        noise.stop(when + 0.05);
+
+        // Short hollow body knock
+        const osc = ctx.createOscillator();
+        const oscGain = ctx.createGain();
+        const baseFreq = 520 + Math.random() * 280;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, when);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.38, when + 0.028);
+
+        oscGain.gain.setValueAtTime(0.0001, when);
+        oscGain.gain.linearRampToValueAtTime(intensity * 0.55, when + 0.002);
+        oscGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.032);
+
+        osc.connect(oscGain);
+        oscGain.connect(ctx.destination);
+        osc.start(when);
+        osc.stop(when + 0.038);
+      } catch (e) {}
+    }
+
+    function playDiceRollSound() {
+      if (!soundEnabled) return;
+      const ctx = unlockAudio();
+      if (!ctx) return;
+
+      const schedule = () => {
+        const start = ctx.currentTime + 0.01;
+        // Rapid tumbling bounces slowing down over ~600ms
+        const hits = [
+          [0.000, 0.24],
+          [0.055, 0.28],
+          [0.115, 0.22],
+          [0.175, 0.26],
+          [0.240, 0.20],
+          [0.315, 0.23],
+          [0.395, 0.17],
+          [0.485, 0.14],
+          [0.585, 0.11]
+        ];
+        hits.forEach(([delay, vol]) => {
+          playDiceClack(ctx, start + delay, vol);
+        });
+      };
+
+      if (ctx.state === 'running') {
+        schedule();
+      } else {
+        ctx.resume().then(schedule).catch(() => {});
+      }
+    }
+
+    function playDiceLandSound() {
+      if (!soundEnabled) return;
+      const ctx = unlockAudio();
+      if (!ctx) return;
+
+      const schedule = () => {
+        playDiceClack(ctx, ctx.currentTime + 0.005, 0.26);
       };
 
       if (ctx.state === 'running') {
@@ -1447,6 +1753,107 @@
       }
     }
 
+    /* ---------- 3D Dice Animation Controller ---------- */
+    function clearDiceAnimTimers() {
+      if (rollFinishTimer) {
+        clearTimeout(rollFinishTimer);
+        rollFinishTimer = null;
+      }
+      if (rollFallbackTimer) {
+        clearTimeout(rollFallbackTimer);
+        rollFallbackTimer = null;
+      }
+      if (landedPopTimer) {
+        clearTimeout(landedPopTimer);
+        landedPopTimer = null;
+      }
+      isDiceRolling = false;
+      pendingStateUpdate = null;
+      diceCube.classList.remove('rolling');
+      diceStage.classList.remove('rolling', 'landed');
+      rollBtn.classList.remove('is-rolling', 'can-roll');
+    }
+
+    function setDiceFace(val) {
+      const face = Number(val);
+      diceCube.style.transform = DICE_FACE_ROTATIONS[face] || DICE_FACE_ROTATIONS[1];
+      rollBtn.setAttribute('aria-label', face >= 1 && face <= 6 ? `Roll dice (showing ${face})` : 'Roll dice');
+    }
+
+    function triggerDiceLandedPop() {
+      diceStage.classList.remove('landed');
+      void diceStage.offsetWidth;
+      diceStage.classList.add('landed');
+      if (landedPopTimer) clearTimeout(landedPopTimer);
+      landedPopTimer = setTimeout(() => {
+        diceStage.classList.remove('landed');
+        landedPopTimer = null;
+      }, 260);
+    }
+
+    function startDiceRollAnimation() {
+      if (rollFinishTimer) {
+        clearTimeout(rollFinishTimer);
+        rollFinishTimer = null;
+      }
+      if (rollFallbackTimer) {
+        clearTimeout(rollFallbackTimer);
+        rollFallbackTimer = null;
+      }
+
+      isDiceRolling = true;
+      rollStartedAt = Date.now();
+      rollBtn.disabled = true;
+      rollBtn.classList.remove('can-roll');
+      rollBtn.classList.add('is-rolling');
+      diceStage.classList.remove('landed');
+      diceStage.classList.add('rolling');
+      diceCube.classList.remove('rolling');
+      void diceCube.offsetWidth;
+      diceCube.classList.add('rolling');
+      diceHint.textContent = 'Rolling...';
+      diceHint.className = 'dice-hint rolling';
+
+      playDiceRollSound();
+
+      // Safety fallback if an optimistic roll never gets a server stateUpdate
+      rollFallbackTimer = setTimeout(() => {
+        rollFallbackTimer = null;
+        if (!pendingStateUpdate && isDiceRolling) {
+          isDiceRolling = false;
+          diceCube.classList.remove('rolling');
+          diceStage.classList.remove('rolling');
+          rollBtn.classList.remove('is-rolling');
+          if (latestAppliedState) applyStateUpdate(latestAppliedState);
+        }
+      }, 1600);
+    }
+
+    function finishDiceRoll() {
+      if (rollFinishTimer) {
+        clearTimeout(rollFinishTimer);
+        rollFinishTimer = null;
+      }
+      if (rollFallbackTimer) {
+        clearTimeout(rollFallbackTimer);
+        rollFallbackTimer = null;
+      }
+
+      const nextState = pendingStateUpdate;
+      pendingStateUpdate = null;
+      isDiceRolling = false;
+
+      diceCube.classList.remove('rolling');
+      diceStage.classList.remove('rolling');
+      rollBtn.classList.remove('is-rolling');
+
+      if (nextState) {
+        applyStateUpdate(nextState);
+      }
+      playDiceLandSound();
+      triggerDiceLandedPop();
+    }
+
     /* ---------- Quit & Result Modals ---------- */
     function openQuitModal() {
       if (!inRoom) return;
@@ -1475,7 +1882,10 @@
       currentStartSeq = 0;
       lastCountdownTickKey = null;
       lastGoSeq = 0;
+      lastSeenRollSeq = null;
+      latestAppliedState = null;
       cornerLabels.innerHTML = '';
+      clearDiceAnimTimers();
       closeQuitModal();
       hideCountdownOverlay();
       updateTimerUI();
@@ -2078,6 +2488,77 @@
       });
     }
 
+    function applyStateUpdate(state) {
+      latestAppliedState = state;
+      if (!inRoom || state.roomId !== myRoomId) return;
+      if (!document.getElementById('cell-0-0')) drawBoard();
+
+      if (state.serverTime) {
+        serverClockOffset = state.serverTime - Date.now();
+      }
+
+      const activeCount = (state.activeColors || []).length;
+      currentMatchStarted = Boolean(state.started);
+      currentActiveCount = activeCount;
+
+      const wasCountingDown = Boolean(currentCountdownDeadline);
+      currentStartSeq = state.startSeq || 0;
+      currentCountdownDeadline = state.countdownDeadline || null;
+      currentDeadline = state.turnDeadline || null;
+
+      if (currentCountdownDeadline) {
+        updateCountdownUI();
+      } else if (wasCountingDown && state.started && currentStartSeq > 0) {
+        showGoFlash(currentStartSeq);
+      } else if (!goFlashTimeout) {
+        hideCountdownOverlay();
+      }
+
+      updateTimerUI();
+      renderTokens(state);
+      renderCornerLabels(state);
+      updateSeatBar(state);
+
+      const pot = state.fee * state.mode;
+      potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
+
+      setDiceFace(state.lastRoll);
+      if (!currentCountdownDeadline) {
+        turnInfo.textContent = state.message;
+      }
+
+      const canRoll =
+        !state.gameOver &&
+        Boolean(state.started) &&
+        !state.countdownDeadline &&
+        activeCount >= 2 &&
+        myColor === state.currentTurn &&
+        state.pendingRoll === null;
+
+      rollBtn.disabled = !canRoll;
+      rollBtn.classList.toggle('can-roll', canRoll);
+
+      if (canRoll) {
+        diceHint.textContent =
+          state.lastRoll === 6 && state.lastRolledBy === myColor
+            ? 'Bonus! Tap dice'
+            : 'Tap dice to roll';
+        diceHint.className = 'dice-hint ready';
+      } else if (state.pendingRoll !== null && myColor === state.currentTurn) {
+        diceHint.textContent = `Rolled ${state.lastRoll} • Move!`;
+        diceHint.className = 'dice-hint ready';
+      } else if (!state.started || state.countdownDeadline) {
+        diceHint.textContent = 'Wait...';
+        diceHint.className = 'dice-hint';
+      } else if (state.lastRoll !== '-') {
+        diceHint.textContent = `Rolled ${state.lastRoll}`;
+        diceHint.className = 'dice-hint';
+      } else {
+        diceHint.textContent = `${state.currentTurn}'s turn`;
+        diceHint.className = 'dice-hint';
+      }
+    }
+
     socket.on('balanceUpdate', ({ balance, currency }) => {
       updateBalanceUI(balance, currency || 'KES');
     });
@@ -2115,6 +2596,12 @@
       currentStartSeq = 0;
       lastCountdownTickKey = null;
       lastGoSeq = 0;
+      lastSeenRollSeq = null;
+      latestAppliedState = null;
+      clearDiceAnimTimers();
+      setDiceFace(1);
+      diceHint.textContent = 'Wait...';
+      diceHint.className = 'dice-hint';
       closeQuitModal();
       resultModal.classList.remove('show');
       hideCountdownOverlay();
@@ -2148,57 +2635,53 @@
 
     socket.on('stateUpdate', (state) => {
       if (!inRoom || state.roomId !== myRoomId) return;
-      if (!document.getElementById('cell-0-0')) drawBoard();
 
-      if (state.serverTime) {
-        serverClockOffset = state.serverTime - Date.now();
+      const incomingSeq = Number(state.rollSeq || 0);
+
+      // Initial snapshot when joining a room — don't animate an old roll
+      if (lastSeenRollSeq === null) {
+        lastSeenRollSeq = incomingSeq;
+        applyStateUpdate(state);
+        return;
       }
 
-      const activeCount = (state.activeColors || []).length;
-      currentMatchStarted = Boolean(state.started);
-      currentActiveCount = activeCount;
+      // A new roll happened (manual or auto-roll, even if the same face twice in a row)
+      if (incomingSeq > lastSeenRollSeq) {
+        lastSeenRollSeq = incomingSeq;
+        pendingStateUpdate = state;
 
-      const wasCountingDown = Boolean(currentCountdownDeadline);
-      currentStartSeq = state.startSeq || 0;
-      currentCountdownDeadline = state.countdownDeadline || null;
-      currentDeadline = state.turnDeadline || null;
+        if (!isDiceRolling) {
+          startDiceRollAnimation();
+        } else if (rollFallbackTimer) {
+          clearTimeout(rollFallbackTimer);
+          rollFallbackTimer = null;
+        }
 
-      if (currentCountdownDeadline) {
-        updateCountdownUI();
-      } else if (wasCountingDown && state.started && currentStartSeq > 0) {
-        showGoFlash(currentStartSeq);
-      } else if (!goFlashTimeout) {
-        hideCountdownOverlay();
+        const elapsed = Date.now() - rollStartedAt;
+        const remaining = Math.max(120, ROLL_ANIM_MS - elapsed);
+        if (rollFinishTimer) clearTimeout(rollFinishTimer);
+        rollFinishTimer = setTimeout(finishDiceRoll, remaining);
+        return;
       }
 
-      updateTimerUI();
-      renderTokens(state);
-      renderCornerLabels(state);
-      updateSeatBar(state);
-
-      const pot = state.fee * state.mode;
-      potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
-
-      diceBox.textContent = state.lastRoll;
-      if (!currentCountdownDeadline) {
-        turnInfo.textContent = state.message;
+      // Keep the latest state queued until the active roll animation finishes landing
+      if (isDiceRolling && pendingStateUpdate) {
+        pendingStateUpdate = state;
+        return;
       }
 
-      rollBtn.disabled =
-        state.gameOver ||
-        !state.started ||
-        Boolean(state.countdownDeadline) ||
-        activeCount < 2 ||
-        myColor !== state.currentTurn ||
-        state.pendingRoll !== null;
+      applyStateUpdate(state);
     });
 
     rollBtn.addEventListener('click', () => {
+      if (!inRoom || rollBtn.disabled || isDiceRolling) return;
       unlockAudio();
+      startDiceRollAnimation();
       socket.emit('rollDice');
     });
 
     syncSoundButtons();
+    setDiceFace(1);
     updateBalanceUI(0, 'KES');
     syncFeeUI();
   </script>
