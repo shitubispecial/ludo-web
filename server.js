@@ -23,8 +23,17 @@ const TURN_DURATION_MS = 15000; // 15 seconds
 const COUNTDOWN_DURATION_MS = 3000; // 3-second pre-match countdown
 const MAX_CONSECUTIVE_SIXES = 3;
 
-const rooms = new Map();       // roomId -> room object
-const socketMeta = new Map();  // socketId -> { roomId, color, name }
+const rooms = new Map();          // roomId -> room object
+const socketMeta = new Map();     // socketId -> { roomId, color, name }
+const socketBalances = new Map(); // socketId -> session balance (KES) until Odoo is connected
+
+function getBalance(socketId) {
+  return socketBalances.has(socketId) ? socketBalances.get(socketId) : DEFAULT_BALANCE;
+}
+
+function getWinAmount(room) {
+  return Math.round(room.fee * room.mode * 0.9);
+}
 
 function createEmptyTokens() {
   return {
@@ -35,8 +44,18 @@ function createEmptyTokens() {
   };
 }
 
-function sendBalance(socket, balance = DEFAULT_BALANCE) {
+function sendBalance(socket, balance = getBalance(socket.id)) {
   socket.emit('balanceUpdate', { balance, currency: 'KES' });
+}
+
+function creditBalance(socketId, amount) {
+  const nextBalance = getBalance(socketId) + amount;
+  socketBalances.set(socketId, nextBalance);
+  const target = io.sockets.sockets.get(socketId);
+  if (target) {
+    sendBalance(target, nextBalance);
+  }
+  return nextBalance;
 }
 
 function getLobbyStats() {
@@ -65,7 +84,7 @@ function getOpenMatches() {
       roomId: room.id,
       mode: room.mode,
       fee: room.fee,
-      winAmount: Math.round(room.fee * room.mode * 0.9),
+      winAmount: getWinAmount(room),
       playersCount: count,
       maxPlayers: room.mode,
       spotsLeft: room.mode - count,
@@ -155,6 +174,67 @@ function clearStartCountdown(room) {
     room.countdownTimer = null;
   }
   room.countdownDeadline = null;
+}
+
+function finishRoomWithWinner(room, winnerSocketId, winnerName, winnerColor, losers, reason) {
+  clearTurnTimer(room);
+  clearStartCountdown(room);
+
+  room.gameOver = true;
+  room.started = false;
+  room.pendingRoll = null;
+  room.movableIndices = [];
+  room.consecutiveSixes = 0;
+
+  const winAmount = getWinAmount(room);
+  const winnerBalance = creditBalance(winnerSocketId, winAmount);
+  const primaryLoser = losers[0] || null;
+
+  const winnerSocket = io.sockets.sockets.get(winnerSocketId);
+  if (winnerSocket) {
+    winnerSocket.emit('matchEnded', {
+      result: 'win',
+      reason,
+      roomId: room.id,
+      mode: room.mode,
+      fee: room.fee,
+      winAmount,
+      winnerName,
+      winnerColor,
+      quitterName: reason === 'forfeit' && primaryLoser ? primaryLoser.name : null,
+      quitterColor: reason === 'forfeit' && primaryLoser ? primaryLoser.color : null,
+      newBalance: winnerBalance
+    });
+  }
+
+  losers.forEach((loser) => {
+    const loserSocket = io.sockets.sockets.get(loser.socketId);
+    if (loserSocket) {
+      loserSocket.emit('matchEnded', {
+        result: 'loss',
+        reason,
+        roomId: room.id,
+        mode: room.mode,
+        fee: room.fee,
+        winAmount,
+        winnerName,
+        winnerColor,
+        quitterName: reason === 'forfeit' ? loser.name : null,
+        quitterColor: reason === 'forfeit' ? loser.color : null,
+        newBalance: getBalance(loser.socketId)
+      });
+    }
+  });
+
+  // Kick all remaining sockets out of the room and delete it
+  Object.keys(room.players).forEach((sId) => {
+    const s = io.sockets.sockets.get(sId);
+    if (s) s.leave(room.id);
+    socketMeta.delete(sId);
+  });
+
+  rooms.delete(room.id);
+  broadcastLobbyStats();
 }
 
 function startMatchCountdown(room) {
@@ -357,13 +437,23 @@ function performMove(room, color, tokenIndex, isAuto = false) {
   const prefix = isAuto ? `Time up! Auto (${roll}): ` : '';
 
   if (room.tokens[color].every((p) => p === LAST_INDEX)) {
-    room.gameOver = true;
-    room.consecutiveSixes = 0;
-    room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
-    clearTurnTimer(room);
-    clearStartCountdown(room);
-    broadcastRoom(room);
-    broadcastLobbyStats();
+    const entries = Object.entries(room.players);
+    const winnerEntry = entries.find(([, p]) => p.color === color);
+    if (winnerEntry) {
+      const [winnerSocketId, winnerInfo] = winnerEntry;
+      const losers = entries
+        .filter(([sId]) => sId !== winnerSocketId)
+        .map(([sId, info]) => ({ socketId: sId, name: info.name, color: info.color }));
+      finishRoomWithWinner(room, winnerSocketId, winnerInfo.name, winnerInfo.color, losers, 'finished');
+    } else {
+      room.gameOver = true;
+      room.consecutiveSixes = 0;
+      room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
+      clearTurnTimer(room);
+      clearStartCountdown(room);
+      broadcastRoom(room);
+      broadcastLobbyStats();
+    }
     return;
   }
 
@@ -548,6 +638,73 @@ function leaveCurrentRoom(socket) {
   broadcastLobbyStats();
 }
 
+function handleQuitGame(socket) {
+  const meta = socketMeta.get(socket.id);
+  if (!meta) return;
+
+  const room = rooms.get(meta.roomId);
+  if (!room) {
+    socketMeta.delete(socket.id);
+    socket.emit('leftRoom');
+    broadcastLobbyStats();
+    return;
+  }
+
+  if (room.started && !room.gameOver) {
+    const entries = Object.entries(room.players);
+    const others = entries.filter(([sId]) => sId !== socket.id);
+
+    if (others.length === 1) {
+      const [winnerSocketId, winnerInfo] = others[0];
+      const losers = [{ socketId: socket.id, name: meta.name, color: meta.color }];
+      finishRoomWithWinner(room, winnerSocketId, winnerInfo.name, winnerInfo.color, losers, 'forfeit');
+      return;
+    }
+
+    if (others.length >= 2) {
+      // 4-player match with 3+ active players: quitter loses & leaves, others continue
+      const leavingColor = meta.color;
+      const leavingName = meta.name;
+      delete room.players[socket.id];
+      socketMeta.delete(socket.id);
+      socket.leave(room.id);
+
+      socket.emit('matchEnded', {
+        result: 'loss',
+        reason: 'forfeit_partial',
+        roomId: room.id,
+        mode: room.mode,
+        fee: room.fee,
+        winAmount: getWinAmount(room),
+        winnerName: null,
+        winnerColor: null,
+        quitterName: leavingName,
+        quitterColor: leavingColor,
+        newBalance: getBalance(socket.id)
+      });
+
+      if (leavingColor === room.currentTurn) {
+        room.consecutiveSixes = 0;
+        const next = nextActiveColor(room, leavingColor);
+        room.currentTurn = next;
+        room.pendingRoll = null;
+        room.movableIndices = [];
+        room.message = `${leavingColor} (${leavingName}) quit the match. Turn: ${next} (Roll Dice)`;
+        startTurnTimer(room);
+      } else {
+        room.message = `${leavingColor} (${leavingName}) quit the match.`;
+      }
+      broadcastRoom(room);
+      broadcastLobbyStats();
+      return;
+    }
+  }
+
+  // Waiting room, 3-second countdown, or alone in room — return cleanly with no forfeit
+  leaveCurrentRoom(socket);
+  socket.emit('leftRoom');
+}
+
 function handleCreateMatch(socket, payload) {
   leaveCurrentRoom(socket);
 
@@ -561,6 +718,7 @@ function handleCreateMatch(socket, payload) {
 }
 
 io.on('connection', (socket) => {
+  socketBalances.set(socket.id, DEFAULT_BALANCE);
   sendBalance(socket, DEFAULT_BALANCE);
   socket.emit('lobbyStats', getLobbyStats());
   socket.emit('openMatches', getOpenMatches());
@@ -678,35 +836,8 @@ io.on('connection', (socket) => {
     performMove(room, color, tokenIndex, false);
   });
 
-  socket.on('resetGame', () => {
-    const meta = socketMeta.get(socket.id);
-    if (!meta) return;
-    const room = rooms.get(meta.roomId);
-    if (!room) return;
-
-    clearTurnTimer(room);
-    clearStartCountdown(room);
-    room.tokens = createEmptyTokens();
-    room.lastRoll = '-';
-    room.pendingRoll = null;
-    room.consecutiveSixes = 0;
-    room.movableIndices = [];
-    room.gameOver = false;
-    room.started = false;
-
-    const active = getActiveColors(room);
-    room.currentTurn = active[0] || room.colors[0];
-
-    if (active.length === room.mode) {
-      startMatchCountdown(room);
-    } else {
-      room.message =
-        room.mode === 2
-          ? `Waiting for opponent to join (${active.length}/2)...`
-          : `Waiting for players (${active.length}/4)...`;
-      broadcastRoom(room);
-      broadcastLobbyStats();
-    }
+  socket.on('quitGame', () => {
+    handleQuitGame(socket);
   });
 
   socket.on('leaveRoom', () => {
@@ -715,6 +846,7 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     leaveCurrentRoom(socket);
+    socketBalances.delete(socket.id);
   });
 });
 
