@@ -80,6 +80,27 @@
       font-weight: normal;
     }
 
+    .sound-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      background: rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.16);
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sound-btn:hover { background: rgba(148, 163, 184, 0.28); }
+    .sound-btn.muted {
+      color: #94a3b8;
+      border-color: rgba(255,255,255,0.08);
+      opacity: 0.75;
+    }
+
     .online-pill {
       font-size: 0.78rem;
       background: rgba(46, 204, 113, 0.16);
@@ -381,10 +402,6 @@
       background: rgba(241, 196, 15, 0.18);
       color: #f1c40f;
     }
-    .status-tag.in-progress {
-      background: rgba(46, 204, 113, 0.18);
-      color: #2ecc71;
-    }
     .stake-match-tag {
       font-size: 0.68rem;
       font-weight: bold;
@@ -565,7 +582,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      width: min(94vw, 560px);
+      width: min(94vw, 600px);
     }
     #topBar {
       display: flex;
@@ -609,16 +626,79 @@
     .dot-yellow { background: #f1c40f; }
     .dot-blue   { background: #3498db; }
 
+    .board-wrap {
+      position: relative;
+      width: min(94vw, 480px);
+      height: min(94vw, 480px);
+    }
+
     #board {
       display: grid;
       grid-template-columns: repeat(15, 1fr);
       grid-template-rows: repeat(15, 1fr);
-      width: min(94vw, 480px);
-      height: min(94vw, 480px);
+      width: 100%;
+      height: 100%;
       background: #fff;
       border: 4px solid #333;
       box-shadow: 0 10px 30px rgba(0,0,0,0.5);
     }
+
+    #countdownOverlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(2px);
+      border: 4px solid #f1c40f;
+      z-index: 20;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      pointer-events: all;
+      user-select: none;
+    }
+    #countdownOverlay.show { display: flex; }
+    #countdownOverlay.go-flash {
+      background: rgba(20, 83, 45, 0.72);
+      border-color: #2ecc71;
+      pointer-events: none;
+    }
+    #countdownLabel {
+      font-size: clamp(0.95rem, 3.6vw, 1.3rem);
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #f1c40f;
+    }
+    #countdownOverlay.go-flash #countdownLabel {
+      color: #a7f3d0;
+    }
+    #countdownNumber {
+      font-size: clamp(4.2rem, 22vw, 7.5rem);
+      font-weight: bold;
+      line-height: 1;
+      color: #ffffff;
+      text-shadow: 0 0 28px rgba(241, 196, 15, 0.8);
+    }
+    #countdownNumber.go {
+      color: #2ecc71;
+      text-shadow: 0 0 32px rgba(46, 204, 113, 0.9);
+    }
+    #countdownNumber.pop {
+      animation: countdownPop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+    }
+    @keyframes countdownPop {
+      0%   { transform: scale(1.55); opacity: 0.35; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    #countdownSub {
+      font-size: clamp(0.85rem, 3vw, 1rem);
+      color: #e2e8f0;
+      margin-top: 4px;
+    }
+
     .cell {
       border: 1px solid #ccc;
       display: flex;
@@ -779,6 +859,7 @@
           <span class="balance-label">Bal</span>
           <span id="balanceValue">KES 0.00</span>
         </div>
+        <button type="button" class="sound-btn" id="lobbySoundBtn" aria-label="Toggle sound">🔊 On</button>
         <div class="online-pill" id="totalOnlinePill">0 online</div>
       </div>
     </div>
@@ -928,6 +1009,7 @@
         <span class="balance-label">Bal</span>
         <span id="gameBalanceValue">KES 0.00</span>
       </div>
+      <button type="button" class="sound-btn" id="gameSoundBtn" aria-label="Toggle sound">🔊 On</button>
     </div>
 
     <div id="seatBar">
@@ -937,7 +1019,14 @@
       <div class="seat" id="seat-Blue"><span class="seat-dot dot-blue"></span><span id="seatLabel-Blue">Blue</span></div>
     </div>
 
-    <div id="board"></div>
+    <div class="board-wrap">
+      <div id="board"></div>
+      <div id="countdownOverlay" aria-live="assertive">
+        <div id="countdownLabel">GAME READY!</div>
+        <div id="countdownNumber">3</div>
+        <div id="countdownSub">Starting match...</div>
+      </div>
+    </div>
 
     <div id="controls">
       <div id="turnInfo">Waiting for players...</div>
@@ -965,6 +1054,11 @@
     let instantModeFilter = 'all'; // 'all' | 2 | 4
     let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
     let currentDeadline = null;
+    let currentCountdownDeadline = null;
+    let currentStartSeq = 0;
+    let lastCountdownTickKey = null;
+    let lastGoSeq = 0;
+    let goFlashTimeout = null;
     let serverClockOffset = 0;
     let noticeTimer = null;
 
@@ -995,8 +1089,14 @@
     const open4List = document.getElementById('open4List');
     const playerNameInput = document.getElementById('playerName');
     const instantPlayerNameInput = document.getElementById('instantPlayerName');
+    const lobbySoundBtn = document.getElementById('lobbySoundBtn');
+    const gameSoundBtn = document.getElementById('gameSoundBtn');
 
     const board = document.getElementById('board');
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const countdownLabel = document.getElementById('countdownLabel');
+    const countdownNumber = document.getElementById('countdownNumber');
+    const countdownSub = document.getElementById('countdownSub');
     const turnInfo = document.getElementById('turnInfo');
     const timerBox = document.getElementById('timerBox');
     const timerFill = document.getElementById('timerFill');
@@ -1012,6 +1112,181 @@
     const live4Badge = document.getElementById('live4Badge');
     const cta2Text = document.getElementById('cta2Text');
     const cta4Text = document.getElementById('cta4Text');
+
+    /* ---------- Built-in Sound Effects (Web Audio API) ---------- */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    try {
+      if (localStorage.getItem('ludoSoundMuted') === '1') {
+        soundEnabled = false;
+      }
+    } catch (e) {}
+
+    function syncSoundButtons() {
+      const text = soundEnabled ? '🔊 On' : '🔇 Off';
+      [lobbySoundBtn, gameSoundBtn].forEach((btn) => {
+        btn.textContent = text;
+        btn.classList.toggle('muted', !soundEnabled);
+        btn.setAttribute('aria-pressed', String(!soundEnabled));
+      });
+    }
+
+    function unlockAudio() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!audioCtx) {
+        audioCtx = new AudioCtx();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      try {
+        localStorage.setItem('ludoSoundMuted', soundEnabled ? '0' : '1');
+      } catch (e) {}
+      syncSoundButtons();
+      if (soundEnabled) {
+        unlockAudio();
+        playTone(659.25, 0.12, 0, 0.18, 'triangle');
+      }
+    }
+
+    lobbySoundBtn.addEventListener('click', toggleSound);
+    gameSoundBtn.addEventListener('click', toggleSound);
+
+    // Keep audio unlocked on any tap/click so sounds play automatically when a match fills
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+    document.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    function playTone(freq, duration, startDelay = 0, volume = 0.24, type = 'triangle') {
+      if (!soundEnabled) return;
+      const ctx = unlockAudio();
+      if (!ctx) return;
+
+      const schedule = () => {
+        try {
+          const now = ctx.currentTime + startDelay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {}
+      };
+
+      if (ctx.state === 'running') {
+        schedule();
+      } else {
+        ctx.resume().then(schedule).catch(() => {});
+      }
+    }
+
+    function playCountdownTickSound(secsLeft) {
+      if (secsLeft === 3) {
+        // Table-full ready chime + "3"
+        playTone(523.25, 0.15, 0, 0.24, 'triangle');    // C5
+        playTone(659.25, 0.20, 0.10, 0.22, 'triangle'); // E5
+      } else if (secsLeft === 2) {
+        playTone(659.25, 0.18, 0, 0.24, 'triangle');    // E5
+      } else if (secsLeft === 1) {
+        playTone(783.99, 0.22, 0, 0.26, 'triangle');    // G5
+      }
+    }
+
+    function playGoSound() {
+      // Bright ascending chord when match begins
+      playTone(1046.5, 0.34, 0, 0.26, 'triangle');      // C6
+      playTone(1318.5, 0.36, 0.06, 0.22, 'sine');       // E6
+      playTone(1568.0, 0.42, 0.12, 0.20, 'sine');       // G6
+    }
+
+    function triggerCountdownPop() {
+      countdownNumber.classList.remove('pop');
+      void countdownNumber.offsetWidth;
+      countdownNumber.classList.add('pop');
+    }
+
+    function hideCountdownOverlay() {
+      if (goFlashTimeout) {
+        clearTimeout(goFlashTimeout);
+        goFlashTimeout = null;
+      }
+      countdownOverlay.classList.remove('show', 'go-flash');
+      countdownNumber.classList.remove('go', 'pop');
+    }
+
+    function showGoFlash(seq) {
+      if (!inRoom || !seq || lastGoSeq === seq) return;
+      lastGoSeq = seq;
+      currentCountdownDeadline = null;
+
+      if (goFlashTimeout) clearTimeout(goFlashTimeout);
+      countdownOverlay.classList.add('show', 'go-flash');
+      countdownLabel.textContent = 'MATCH STARTED';
+      countdownNumber.textContent = 'GO!';
+      countdownNumber.classList.add('go');
+      countdownSub.textContent = 'Good luck!';
+      triggerCountdownPop();
+      playGoSound();
+
+      goFlashTimeout = setTimeout(() => {
+        goFlashTimeout = null;
+        countdownOverlay.classList.remove('show', 'go-flash');
+        countdownNumber.classList.remove('go', 'pop');
+      }, 750);
+    }
+
+    function updateCountdownUI() {
+      if (!inRoom || !currentCountdownDeadline) {
+        if (!goFlashTimeout) {
+          countdownOverlay.classList.remove('show', 'go-flash');
+          countdownNumber.classList.remove('go', 'pop');
+        }
+        return;
+      }
+
+      const nowServer = Date.now() + serverClockOffset;
+      const msLeft = currentCountdownDeadline - nowServer;
+      const secsLeft = Math.ceil(msLeft / 1000);
+
+      if (secsLeft <= 0) {
+        // Server matchStarted/stateUpdate will swap cleanly to the GO! flash
+        return;
+      }
+
+      const displayNum = Math.min(3, secsLeft);
+      const tickKey = `${currentStartSeq}-${displayNum}`;
+
+      if (goFlashTimeout) {
+        clearTimeout(goFlashTimeout);
+        goFlashTimeout = null;
+      }
+
+      countdownOverlay.classList.add('show');
+      countdownOverlay.classList.remove('go-flash');
+      countdownLabel.textContent = 'GAME READY!';
+      countdownNumber.classList.remove('go');
+      countdownSub.textContent = 'Starting match...';
+
+      if (lastCountdownTickKey !== tickKey) {
+        lastCountdownTickKey = tickKey;
+        countdownNumber.textContent = String(displayNum);
+        triggerCountdownPop();
+        playCountdownTickSound(displayNum);
+        turnInfo.textContent = `Table full! Game starting in ${displayNum}...`;
+      }
+    }
 
     function switchTab(tab) {
       const showHome = tab === 'home';
@@ -1098,6 +1373,7 @@
     }
 
     function hostNewMatch(mode) {
+      unlockAudio();
       socket.emit('createMatch', { mode, fee: selectedFee, name: getEnteredName() });
     }
 
@@ -1132,6 +1408,7 @@
         const isSelectedStake = match.fee === selectedFee;
         card.className = isSelectedStake ? 'match-card stake-match' : 'match-card';
         card.addEventListener('click', () => {
+          unlockAudio();
           socket.emit('joinRoom', { roomId: match.roomId, name: getEnteredName() });
         });
 
@@ -1163,11 +1440,8 @@
         metaRow.className = 'match-meta';
 
         const status = document.createElement('span');
-        status.className = match.inProgress ? 'status-tag in-progress' : 'status-tag';
-        status.textContent = match.inProgress
-          ? `${match.playersCount}/${match.maxPlayers} seated • ${match.spotsLeft} open`
-          : `${match.playersCount}/${match.maxPlayers} waiting`;
-
+        status.className = 'status-tag';
+        status.textContent = `${match.playersCount}/${match.maxPlayers} waiting`;
         metaRow.appendChild(status);
 
         if (isSelectedStake) {
@@ -1336,7 +1610,10 @@
       timerFill.classList.toggle('urgent', isUrgent);
     }
 
-    setInterval(updateTimerUI, 100);
+    setInterval(() => {
+      updateCountdownUI();
+      updateTimerUI();
+    }, 80);
 
     function updateSeatBar(state) {
       const allowedSet = new Set(state.colors || ALL_COLORS);
@@ -1349,7 +1626,10 @@
         if (!seat || !label) return;
         seat.classList.toggle('hidden', !allowedSet.has(color));
         seat.classList.toggle('online', activeSet.has(color));
-        seat.classList.toggle('active-turn', !state.gameOver && activeSet.size >= 2 && state.currentTurn === color);
+        seat.classList.toggle(
+          'active-turn',
+          Boolean(state.started) && !state.countdownDeadline && !state.gameOver && activeSet.size >= 2 && state.currentTurn === color
+        );
         label.textContent = names[color] ? `${color} (${names[color]})` : color;
       });
     }
@@ -1431,6 +1711,8 @@
           token.className = `token ${color.toLowerCase()}-token`;
 
           const isMovable =
+            Boolean(state.started) &&
+            !state.countdownDeadline &&
             !state.gameOver &&
             myColor === color &&
             state.currentTurn === color &&
@@ -1485,6 +1767,12 @@
       myMode = mode;
       myName = name;
       selectedFee = fee;
+      currentDeadline = null;
+      currentCountdownDeadline = null;
+      currentStartSeq = 0;
+      lastCountdownTickKey = null;
+      lastGoSeq = 0;
+      hideCountdownOverlay();
       syncFeeUI();
 
       roomBadge.textContent = `${mode}P • ${roomId}`;
@@ -1496,6 +1784,11 @@
       drawBoard();
     });
 
+    socket.on('matchStarted', ({ roomId, startSeq }) => {
+      if (!inRoom || roomId !== myRoomId) return;
+      showGoFlash(startSeq);
+    });
+
     socket.on('stateUpdate', (state) => {
       if (!inRoom || state.roomId !== myRoomId) return;
       if (!document.getElementById('cell-0-0')) drawBoard();
@@ -1503,9 +1796,21 @@
       if (state.serverTime) {
         serverClockOffset = state.serverTime - Date.now();
       }
-      currentDeadline = state.turnDeadline || null;
-      updateTimerUI();
 
+      const wasCountingDown = Boolean(currentCountdownDeadline);
+      currentStartSeq = state.startSeq || 0;
+      currentCountdownDeadline = state.countdownDeadline || null;
+      currentDeadline = state.turnDeadline || null;
+
+      if (currentCountdownDeadline) {
+        updateCountdownUI();
+      } else if (wasCountingDown && state.started && currentStartSeq > 0) {
+        showGoFlash(currentStartSeq);
+      } else if (!goFlashTimeout) {
+        hideCountdownOverlay();
+      }
+
+      updateTimerUI();
       renderTokens(state);
       updateSeatBar(state);
 
@@ -1514,19 +1819,26 @@
       potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
 
       diceBox.textContent = state.lastRoll;
-      turnInfo.textContent = state.message;
+      if (!currentCountdownDeadline) {
+        turnInfo.textContent = state.message;
+      }
+
       rollBtn.disabled =
         state.gameOver ||
+        !state.started ||
+        Boolean(state.countdownDeadline) ||
         activeCount < 2 ||
         myColor !== state.currentTurn ||
         state.pendingRoll !== null;
     });
 
     rollBtn.addEventListener('click', () => {
+      unlockAudio();
       socket.emit('rollDice');
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
+      unlockAudio();
       socket.emit('resetGame');
     });
 
@@ -1536,11 +1848,17 @@
       myRoomId = null;
       myColor = null;
       currentDeadline = null;
+      currentCountdownDeadline = null;
+      currentStartSeq = 0;
+      lastCountdownTickKey = null;
+      lastGoSeq = 0;
+      hideCountdownOverlay();
       updateTimerUI();
       gameScreen.style.display = 'none';
       lobbyScreen.style.display = 'block';
     });
 
+    syncSoundButtons();
     updateBalanceUI(0, 'KES');
     syncFeeUI();
   </script>
