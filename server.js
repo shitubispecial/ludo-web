@@ -13,8 +13,10 @@ const COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 const OFFSETS = { Red: 0, Green: 13, Yellow: 26, Blue: 39 };
 const LAST_INDEX = 57; // 0..50 shared track, 51..56 home lane, 57 center star
 const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const TURN_DURATION_MS = 15000; // 15 seconds
 
 let players = {}; // { socketId: 'Red' | 'Green' | 'Yellow' | 'Blue' | 'Spectator' }
+let turnTimer = null;
 
 function createInitialState() {
   return {
@@ -29,6 +31,7 @@ function createInitialState() {
     pendingRoll: null,
     movableIndices: [],
     activeColors: [],
+    turnDeadline: null, // timestamp (ms) when current turn expires
     gameOver: false,
     message: 'Turn: Red (Roll Dice)'
   };
@@ -53,7 +56,41 @@ function nextActiveColor(fromColor) {
 
 function broadcastState() {
   gameState.activeColors = getActiveColors();
+  gameState.serverTime = Date.now();
   io.emit('stateUpdate', gameState);
+}
+
+function clearTurnTimer() {
+  if (turnTimer) {
+    clearTimeout(turnTimer);
+    turnTimer = null;
+  }
+  gameState.turnDeadline = null;
+}
+
+function startTurnTimer() {
+  clearTurnTimer();
+  const active = getActiveColors();
+  if (gameState.gameOver || active.length < 2) return;
+
+  gameState.turnDeadline = Date.now() + TURN_DURATION_MS;
+  turnTimer = setTimeout(() => {
+    turnTimer = null;
+    if (gameState.gameOver || getActiveColors().length < 2) {
+      gameState.turnDeadline = null;
+      broadcastState();
+      return;
+    }
+
+    const timedOut = gameState.currentTurn;
+    const next = nextActiveColor(timedOut);
+    gameState.currentTurn = next;
+    gameState.pendingRoll = null;
+    gameState.movableIndices = [];
+    gameState.message = `${timedOut} ran out of time! Turn: ${next}`;
+    startTurnTimer();
+    broadcastState();
+  }, TURN_DURATION_MS);
 }
 
 // Convert a player's track position (0..50) to the shared 52-square board index
@@ -77,13 +114,17 @@ io.on('connection', (socket) => {
   const assigned = openColor || 'Spectator';
   players[socket.id] = assigned;
 
-  // If the saved turn seat is empty (e.g. everyone left earlier), hand it to this player
   const active = getActiveColors();
   if (assigned !== 'Spectator' && !active.includes(gameState.currentTurn)) {
     gameState.currentTurn = assigned;
     gameState.pendingRoll = null;
     gameState.movableIndices = [];
     gameState.message = `Turn: ${assigned} (Roll Dice)`;
+  }
+
+  // Start the timer once a 2nd player joins an active match
+  if (!turnTimer && !gameState.gameOver && active.length >= 2) {
+    startTurnTimer();
   }
 
   socket.emit('assigned', { color: assigned });
@@ -119,6 +160,7 @@ io.on('connection', (socket) => {
       gameState.message = `${color} rolled ${roll} — tap a glowing token!`;
     }
 
+    startTurnTimer();
     broadcastState();
   });
 
@@ -161,6 +203,7 @@ io.on('connection', (socket) => {
     if (gameState.tokens[color].every((p) => p === LAST_INDEX)) {
       gameState.gameOver = true;
       gameState.message = `${color} WINS! ★`;
+      clearTurnTimer();
       broadcastState();
       return;
     }
@@ -182,16 +225,19 @@ io.on('connection', (socket) => {
       gameState.message = `Turn: ${next} (Roll Dice)`;
     }
 
+    startTurnTimer();
     broadcastState();
   });
 
   socket.on('resetGame', () => {
+    clearTurnTimer();
     gameState = createInitialState();
     const activeColors = getActiveColors();
     if (activeColors.length > 0) {
       gameState.currentTurn = activeColors[0];
       gameState.message = `Turn: ${gameState.currentTurn} (Roll Dice)`;
     }
+    startTurnTimer();
     broadcastState();
   });
 
@@ -206,6 +252,9 @@ io.on('connection', (socket) => {
       gameState.pendingRoll = null;
       gameState.movableIndices = [];
       gameState.message = `${leavingColor} left. Turn: ${next} (Roll Dice)`;
+      startTurnTimer();
+    } else if (remaining.length < 2) {
+      clearTurnTimer();
     }
 
     broadcastState();
