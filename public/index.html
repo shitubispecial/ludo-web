@@ -32,15 +32,23 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 20px;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 18px;
       background: #0f172a;
       border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .brand {
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: bold;
     }
     .brand-icon {
@@ -50,6 +58,28 @@
       gap: 2px;
     }
     .brand-icon span { border-radius: 2px; }
+
+    .balance-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: bold;
+      background: rgba(241, 196, 15, 0.14);
+      color: #f1c40f;
+      border: 1px solid rgba(241, 196, 15, 0.45);
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .balance-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #cbd5e1;
+      font-weight: normal;
+    }
+
     .online-pill {
       font-size: 0.78rem;
       background: rgba(46, 204, 113, 0.16);
@@ -57,6 +87,7 @@
       padding: 5px 10px;
       border-radius: 999px;
       font-weight: bold;
+      white-space: nowrap;
     }
 
     .lobby-nav {
@@ -232,6 +263,14 @@
       gap: 10px;
       width: 100%;
     }
+    .game-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: min(94vw, 560px);
+    }
     #topBar {
       display: flex;
       gap: 10px;
@@ -241,7 +280,7 @@
       background: #16213e;
       padding: 8px 16px;
       border-radius: 20px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     #seatBar {
       display: flex;
@@ -438,7 +477,13 @@
         </div>
         <span>Online Ludo</span>
       </div>
-      <div class="online-pill" id="totalOnlinePill">0 online</div>
+      <div class="header-right">
+        <div class="balance-pill" id="balancePill" aria-label="Wallet balance">
+          <span class="balance-label">Bal</span>
+          <span id="balanceValue">KES 0.00</span>
+        </div>
+        <div class="online-pill" id="totalOnlinePill">0 online</div>
+      </div>
     </div>
 
     <div class="lobby-nav">
@@ -500,12 +545,18 @@
 
   <!-- 2. Game Screen -->
   <div id="gameScreen">
-    <div id="topBar">
-      <span id="roomBadge">Room</span>
-      <span>|</span>
-      <span id="roleBadge">Connecting...</span>
-      <span>|</span>
-      <span id="potBadge">Fee: KES 50</span>
+    <div class="game-header">
+      <div id="topBar">
+        <span id="roomBadge">Room</span>
+        <span>|</span>
+        <span id="roleBadge">Connecting...</span>
+        <span>|</span>
+        <span id="potBadge">Fee: KES 50</span>
+      </div>
+      <div class="balance-pill" id="gameBalancePill" aria-label="Wallet balance">
+        <span class="balance-label">Bal</span>
+        <span id="gameBalanceValue">KES 0.00</span>
+      </div>
     </div>
 
     <div id="seatBar">
@@ -557,11 +608,28 @@
     const roomBadge = document.getElementById('roomBadge');
     const roleBadge = document.getElementById('roleBadge');
     const potBadge = document.getElementById('potBadge');
+    const balanceValue = document.getElementById('balanceValue');
+    const gameBalanceValue = document.getElementById('gameBalanceValue');
     const totalOnlinePill = document.getElementById('totalOnlinePill');
     const live2Badge = document.getElementById('live2Badge');
     const live4Badge = document.getElementById('live4Badge');
     const cta2Text = document.getElementById('cta2Text');
     const cta4Text = document.getElementById('cta4Text');
+
+    function formatMoney(amount, currency = 'KES') {
+      const num = Number(amount);
+      const safe = Number.isFinite(num) ? num : 0;
+      return `${currency} ${safe.toLocaleString('en-KE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })}`;
+    }
+
+    function updateBalanceUI(amount, currency = 'KES') {
+      const text = formatMoney(amount, currency);
+      balanceValue.textContent = text;
+      gameBalanceValue.textContent = text;
+    }
 
     const mainPath = [
       [6,1],[6,2],[6,3],[6,4],[6,5],
@@ -778,6 +846,10 @@
       });
     }
 
+    socket.on('balanceUpdate', ({ balance, currency }) => {
+      updateBalanceUI(balance, currency || 'KES');
+    });
+
     socket.on('lobbyStats', ({ twoPlayerOnline, fourPlayerOnline }) => {
       const total = twoPlayerOnline + fourPlayerOnline;
       totalOnlinePill.textContent = `${total} online`;
@@ -848,6 +920,7 @@
     });
 
     updateFeeLabels();
+    updateBalanceUI(0, 'KES');
   </script>
 </body>
 </html>
