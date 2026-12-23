@@ -20,6 +20,7 @@ const DEFAULT_BALANCE = 0; // Placeholder (KES) — will be loaded from Odoo lat
 const LAST_INDEX = 57; // 0..50 shared track, 51..56 home lane, 57 center star
 const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const TURN_DURATION_MS = 15000; // 15 seconds
+const COUNTDOWN_DURATION_MS = 3000; // 3-second pre-match countdown
 const MAX_CONSECUTIVE_SIXES = 3;
 
 const rooms = new Map();       // roomId -> room object
@@ -56,7 +57,9 @@ function getOpenMatches() {
   rooms.forEach((room) => {
     const playerList = Object.values(room.players);
     const count = playerList.length;
-    if (room.gameOver || count === 0 || count >= room.mode) return;
+    if (room.gameOver || room.started || room.countdownDeadline !== null || count === 0 || count >= room.mode) {
+      return;
+    }
 
     const entry = {
       roomId: room.id,
@@ -67,7 +70,7 @@ function getOpenMatches() {
       maxPlayers: room.mode,
       spotsLeft: room.mode - count,
       waitingPlayers: playerList.map((p) => ({ name: p.name, color: p.color })),
-      inProgress: count >= 2
+      inProgress: false
     };
 
     if (room.mode === 2) twoPlayer.push(entry);
@@ -124,6 +127,9 @@ function serializeRoom(room) {
     movableIndices: room.movableIndices,
     activeColors: getActiveColors(room),
     playerNames: getPlayerNames(room),
+    started: room.started,
+    startSeq: room.startSeq,
+    countdownDeadline: room.countdownDeadline,
     turnDeadline: room.turnDeadline,
     serverTime: Date.now(),
     gameOver: room.gameOver,
@@ -141,6 +147,65 @@ function clearTurnTimer(room) {
     room.turnTimer = null;
   }
   room.turnDeadline = null;
+}
+
+function clearStartCountdown(room) {
+  if (room.countdownTimer) {
+    clearTimeout(room.countdownTimer);
+    room.countdownTimer = null;
+  }
+  room.countdownDeadline = null;
+}
+
+function startMatchCountdown(room) {
+  clearTurnTimer(room);
+  clearStartCountdown(room);
+
+  room.started = false;
+  room.pendingRoll = null;
+  room.movableIndices = [];
+  room.consecutiveSixes = 0;
+  room.startSeq += 1;
+  const seq = room.startSeq;
+
+  const active = getActiveColors(room);
+  if (!active.includes(room.currentTurn)) {
+    room.currentTurn = active[0] || room.colors[0];
+  }
+
+  room.countdownDeadline = Date.now() + COUNTDOWN_DURATION_MS;
+  room.message = 'Table full! Game starting in 3...';
+
+  broadcastRoom(room);
+  broadcastLobbyStats();
+
+  room.countdownTimer = setTimeout(() => {
+    room.countdownTimer = null;
+    if (!rooms.has(room.id) || room.startSeq !== seq) return;
+
+    const currentActive = getActiveColors(room);
+    if (room.gameOver || currentActive.length < room.mode) {
+      room.countdownDeadline = null;
+      if (!room.gameOver) {
+        room.message = `Waiting for players (${currentActive.length}/${room.mode})...`;
+      }
+      broadcastRoom(room);
+      broadcastLobbyStats();
+      return;
+    }
+
+    room.countdownDeadline = null;
+    room.started = true;
+    if (!currentActive.includes(room.currentTurn)) {
+      room.currentTurn = currentActive[0] || room.colors[0];
+    }
+    room.message = `GO! Turn: ${room.currentTurn} (Roll Dice)`;
+
+    io.to(room.id).emit('matchStarted', { roomId: room.id, startSeq: seq });
+    startTurnTimer(room);
+    broadcastRoom(room);
+    broadcastLobbyStats();
+  }, COUNTDOWN_DURATION_MS);
 }
 
 // Always creates a fresh waiting room — never auto-pairs with another waiting player
@@ -165,9 +230,13 @@ function createNewRoom(mode, fee) {
     pendingRoll: null,
     consecutiveSixes: 0,
     movableIndices: [],
+    started: false,
+    startSeq: 0,
+    countdownDeadline: null,
+    countdownTimer: null,
     turnDeadline: null,
     gameOver: false,
-    message: 'Waiting for opponent to join...',
+    message: `Waiting for players (0/${mode})...`,
     turnTimer: null
   };
 
@@ -192,18 +261,6 @@ function addPlayerToRoom(socket, room, name) {
     room.consecutiveSixes = 0;
   }
 
-  if (active.length < 2) {
-    clearTurnTimer(room);
-    room.consecutiveSixes = 0;
-    room.message =
-      room.mode === 2
-        ? 'Waiting for opponent to join (1/2)...'
-        : `Waiting for players (${active.length}/4)...`;
-  } else if (!room.turnTimer && !room.gameOver) {
-    room.message = `Turn: ${room.currentTurn} (Roll Dice)`;
-    startTurnTimer(room);
-  }
-
   socket.emit('assigned', {
     color: openColor,
     roomId: room.id,
@@ -212,8 +269,22 @@ function addPlayerToRoom(socket, room, name) {
     name
   });
 
-  broadcastRoom(room);
-  broadcastLobbyStats();
+  if (active.length === room.mode && !room.started && !room.gameOver) {
+    startMatchCountdown(room);
+  } else {
+    if (active.length < room.mode && !room.started && !room.gameOver) {
+      clearStartCountdown(room);
+      clearTurnTimer(room);
+      room.consecutiveSixes = 0;
+      room.message =
+        room.mode === 2
+          ? `Waiting for opponent to join (${active.length}/2)...`
+          : `Waiting for players (${active.length}/4)...`;
+    }
+    broadcastRoom(room);
+    broadcastLobbyStats();
+  }
+
   return true;
 }
 
@@ -290,6 +361,7 @@ function performMove(room, color, tokenIndex, isAuto = false) {
     room.consecutiveSixes = 0;
     room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
     clearTurnTimer(room);
+    clearStartCountdown(room);
     broadcastRoom(room);
     broadcastLobbyStats();
     return;
@@ -335,12 +407,14 @@ function performMove(room, color, tokenIndex, isAuto = false) {
 function startTurnTimer(room) {
   clearTurnTimer(room);
   const active = getActiveColors(room);
-  if (room.gameOver || active.length < 2) return;
+  if (room.gameOver || !room.started || room.countdownDeadline !== null || active.length < 2) {
+    return;
+  }
 
   room.turnDeadline = Date.now() + TURN_DURATION_MS;
   room.turnTimer = setTimeout(() => {
     room.turnTimer = null;
-    if (!rooms.has(room.id) || room.gameOver || getActiveColors(room).length < 2) {
+    if (!rooms.has(room.id) || room.gameOver || !room.started || getActiveColors(room).length < 2) {
       room.turnDeadline = null;
       if (rooms.has(room.id)) broadcastRoom(room);
       return;
@@ -427,26 +501,46 @@ function leaveCurrentRoom(socket) {
 
   const remaining = getActiveColors(room);
   if (remaining.length === 0) {
+    clearStartCountdown(room);
     clearTurnTimer(room);
     rooms.delete(room.id);
+  } else if (!room.started) {
+    // Player left before match began (including during the 3-second countdown)
+    clearStartCountdown(room);
+    clearTurnTimer(room);
+    room.consecutiveSixes = 0;
+    if (!room.gameOver) {
+      room.message =
+        room.mode === 2
+          ? `${leavingColor} left. Waiting for opponent to join (${remaining.length}/2)...`
+          : `${leavingColor} left. Waiting for players (${remaining.length}/4)...`;
+    }
+    broadcastRoom(room);
   } else {
-    if (!room.gameOver && leavingColor === room.currentTurn) {
+    // Match was already running
+    if (remaining.length < 2) {
+      clearTurnTimer(room);
+      clearStartCountdown(room);
+      room.started = false;
+      room.tokens = createEmptyTokens();
+      room.lastRoll = '-';
+      room.pendingRoll = null;
+      room.movableIndices = [];
+      room.consecutiveSixes = 0;
+      if (!room.gameOver) {
+        room.message =
+          room.mode === 2
+            ? `${leavingColor} left. Waiting for opponent to join (${remaining.length}/2)...`
+            : `${leavingColor} left. Waiting for players (${remaining.length}/4)...`;
+      }
+    } else if (!room.gameOver && leavingColor === room.currentTurn) {
       room.consecutiveSixes = 0;
       const next = nextActiveColor(room, leavingColor);
       room.currentTurn = next;
       room.pendingRoll = null;
       room.movableIndices = [];
-      room.message =
-        remaining.length < 2
-          ? `${leavingColor} left. Waiting for another player...`
-          : `${leavingColor} left. Turn: ${next} (Roll Dice)`;
+      room.message = `${leavingColor} left. Turn: ${next} (Roll Dice)`;
       startTurnTimer(room);
-    } else if (remaining.length < 2) {
-      clearTurnTimer(room);
-      room.consecutiveSixes = 0;
-      if (!room.gameOver) {
-        room.message = `${leavingColor} left. Waiting for another player...`;
-      }
     }
     broadcastRoom(room);
   }
@@ -479,7 +573,7 @@ io.on('connection', (socket) => {
     const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
     const room = rooms.get(roomId);
 
-    if (!room || room.gameOver) {
+    if (!room || room.gameOver || room.started || room.countdownDeadline !== null) {
       socket.emit('joinError', { message: 'That match is no longer available.' });
       socket.emit('openMatches', getOpenMatches());
       return;
@@ -510,6 +604,8 @@ io.on('connection', (socket) => {
     const color = meta.color;
     if (
       room.gameOver ||
+      !room.started ||
+      room.countdownDeadline !== null ||
       color !== room.currentTurn ||
       room.pendingRoll !== null ||
       getActiveColors(room).length < 2
@@ -569,6 +665,8 @@ io.on('connection', (socket) => {
     const color = meta.color;
     if (
       room.gameOver ||
+      !room.started ||
+      room.countdownDeadline !== null ||
       color !== room.currentTurn ||
       room.pendingRoll === null ||
       !Number.isInteger(tokenIndex) ||
@@ -587,28 +685,28 @@ io.on('connection', (socket) => {
     if (!room) return;
 
     clearTurnTimer(room);
+    clearStartCountdown(room);
     room.tokens = createEmptyTokens();
     room.lastRoll = '-';
     room.pendingRoll = null;
     room.consecutiveSixes = 0;
     room.movableIndices = [];
     room.gameOver = false;
+    room.started = false;
 
     const active = getActiveColors(room);
     room.currentTurn = active[0] || room.colors[0];
 
-    if (active.length >= 2) {
-      room.message = `Turn: ${room.currentTurn} (Roll Dice)`;
-      startTurnTimer(room);
+    if (active.length === room.mode) {
+      startMatchCountdown(room);
     } else {
       room.message =
         room.mode === 2
-          ? 'Waiting for opponent to join (1/2)...'
+          ? `Waiting for opponent to join (${active.length}/2)...`
           : `Waiting for players (${active.length}/4)...`;
+      broadcastRoom(room);
+      broadcastLobbyStats();
     }
-
-    broadcastRoom(room);
-    broadcastLobbyStats();
   });
 
   socket.on('leaveRoom', () => {
