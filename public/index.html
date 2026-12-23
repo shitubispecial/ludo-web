@@ -101,6 +101,23 @@
       opacity: 0.75;
     }
 
+    .quit-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: bold;
+      background: #e74c3c;
+      color: #fff;
+      border: 1px solid #ff7675;
+      padding: 5px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease;
+    }
+    .quit-btn:hover { background: #c0392b; }
+
     .online-pill {
       font-size: 0.78rem;
       background: rgba(46, 204, 113, 0.16);
@@ -582,7 +599,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      width: min(94vw, 600px);
+      width: min(94vw, 620px);
     }
     #topBar {
       display: flex;
@@ -878,6 +895,91 @@
       align-items: center;
       justify-content: center;
     }
+
+    /* ---------- Modals (Quit Confirm & Match Result) ---------- */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 28, 0.8);
+      backdrop-filter: blur(3px);
+      z-index: 60;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      width: min(92vw, 360px);
+      background: #16213e;
+      border: 2px solid rgba(255,255,255,0.16);
+      border-radius: 16px;
+      padding: 22px 20px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.6);
+    }
+    .modal-card.win {
+      border-color: #2ecc71;
+      box-shadow: 0 18px 48px rgba(46, 204, 113, 0.25);
+    }
+    .modal-card.loss {
+      border-color: #e74c3c;
+      box-shadow: 0 18px 48px rgba(231, 76, 60, 0.25);
+    }
+    .modal-title {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: #fff;
+    }
+    .modal-card.win .modal-title { color: #2ecc71; }
+    .modal-card.loss .modal-title { color: #ff7675; }
+    .modal-text {
+      margin: 0 0 16px;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+    .modal-prize {
+      display: inline-block;
+      margin-bottom: 18px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(241, 196, 15, 0.16);
+      border: 1px solid rgba(241, 196, 15, 0.55);
+      color: #f1c40f;
+      font-size: 0.98rem;
+      font-weight: bold;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 11px 16px;
+      font-size: 0.96rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .btn-danger {
+      background: #e74c3c;
+      color: #fff;
+    }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-secondary {
+      background: #334155;
+      color: #f1f5f9;
+    }
+    .btn-secondary:hover { background: #475569; }
+    .btn-win {
+      background: #2ecc71;
+      color: #0b1f14;
+    }
+    .btn-win:hover { background: #27ae60; color: #fff; }
   </style>
 </head>
 <body>
@@ -1050,6 +1152,7 @@
         <span id="gameBalanceValue">KES 0.00</span>
       </div>
       <button type="button" class="sound-btn" id="gameSoundBtn" aria-label="Toggle sound">🔊 On</button>
+      <button type="button" class="quit-btn" id="quitBtn" aria-label="Quit match">Quit</button>
     </div>
 
     <div id="seatBar">
@@ -1076,10 +1179,29 @@
       <div id="diceBox">-</div>
       <button type="button" class="action-btn" id="rollBtn" disabled>Roll Dice</button>
     </div>
+  </div>
 
-    <div style="display: flex; gap: 10px;">
-      <button type="button" class="action-btn" id="resetBtn" style="background: #0f3460; font-size: 0.9rem; padding: 8px 16px;">New Match</button>
-      <button type="button" class="action-btn" id="backBtn" style="background: #555; font-size: 0.9rem; padding: 8px 16px;">Back to Lobby</button>
+  <!-- Quit Confirmation Modal -->
+  <div class="modal-backdrop" id="quitModal" role="dialog" aria-modal="true" aria-labelledby="quitModalTitle">
+    <div class="modal-card loss">
+      <h3 class="modal-title" id="quitModalTitle">Are you sure you want to quit?</h3>
+      <p class="modal-text" id="quitModalSub">You will lose this match and your opponent will win the prize.</p>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-danger" id="confirmQuitBtn">Yes</button>
+        <button type="button" class="modal-btn btn-secondary" id="cancelQuitBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Match Result Modal -->
+  <div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultModalTitle">
+    <div class="modal-card" id="resultModalCard">
+      <h3 class="modal-title" id="resultModalTitle">Match Over</h3>
+      <p class="modal-text" id="resultModalText"></p>
+      <div class="modal-prize" id="resultModalPrize" style="display: none;"></div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-win" id="resultOkBtn">OK</button>
+      </div>
     </div>
   </div>
 
@@ -1094,6 +1216,8 @@
     let selectedFee = 50;
     let instantModeFilter = 'all'; // 'all' | 2 | 4
     let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
+    let currentMatchStarted = false;
+    let currentActiveCount = 0;
     let currentDeadline = null;
     let currentCountdownDeadline = null;
     let currentStartSeq = 0;
@@ -1140,6 +1264,19 @@
     const instantPlayerNameInput = document.getElementById('instantPlayerName');
     const lobbySoundBtn = document.getElementById('lobbySoundBtn');
     const gameSoundBtn = document.getElementById('gameSoundBtn');
+    const quitBtn = document.getElementById('quitBtn');
+
+    const quitModal = document.getElementById('quitModal');
+    const quitModalSub = document.getElementById('quitModalSub');
+    const confirmQuitBtn = document.getElementById('confirmQuitBtn');
+    const cancelQuitBtn = document.getElementById('cancelQuitBtn');
+
+    const resultModal = document.getElementById('resultModal');
+    const resultModalCard = document.getElementById('resultModalCard');
+    const resultModalTitle = document.getElementById('resultModalTitle');
+    const resultModalText = document.getElementById('resultModalText');
+    const resultModalPrize = document.getElementById('resultModalPrize');
+    const resultOkBtn = document.getElementById('resultOkBtn');
 
     const board = document.getElementById('board');
     const cornerLabels = document.getElementById('cornerLabels');
@@ -1299,6 +1436,118 @@
       playTone(1568.0, 0.42, 0.12, 0.20, 'sine');       // G6
     }
 
+    function playResultSound(isWin) {
+      if (isWin) {
+        playTone(523.25, 0.15, 0, 0.22, 'triangle');    // C5
+        playTone(659.25, 0.15, 0.11, 0.22, 'triangle'); // E5
+        playTone(783.99, 0.30, 0.22, 0.26, 'triangle'); // G5
+      } else {
+        playTone(349.23, 0.18, 0, 0.18, 'triangle');    // F4
+        playTone(261.63, 0.30, 0.16, 0.18, 'triangle'); // C4
+      }
+    }
+
+    /* ---------- Quit & Result Modals ---------- */
+    function openQuitModal() {
+      if (!inRoom) return;
+      if (currentMatchStarted && currentActiveCount === 2) {
+        quitModalSub.textContent = 'You will lose this match and your opponent will win the prize.';
+      } else if (currentMatchStarted && currentActiveCount > 2) {
+        quitModalSub.textContent = 'You will lose this match and leave the table.';
+      } else {
+        quitModalSub.textContent = 'You will leave this table and return to the lobby.';
+      }
+      quitModal.classList.add('show');
+    }
+
+    function closeQuitModal() {
+      quitModal.classList.remove('show');
+    }
+
+    function exitToLobby() {
+      inRoom = false;
+      myRoomId = null;
+      myColor = null;
+      currentMatchStarted = false;
+      currentActiveCount = 0;
+      currentDeadline = null;
+      currentCountdownDeadline = null;
+      currentStartSeq = 0;
+      lastCountdownTickKey = null;
+      lastGoSeq = 0;
+      cornerLabels.innerHTML = '';
+      closeQuitModal();
+      hideCountdownOverlay();
+      updateTimerUI();
+      gameScreen.style.display = 'none';
+      lobbyScreen.style.display = 'block';
+    }
+
+    function showResultModal(data) {
+      exitToLobby();
+
+      if (typeof data.newBalance === 'number') {
+        updateBalanceUI(data.newBalance, 'KES');
+      }
+
+      const isWin = data.result === 'win';
+      const formattedWin = Number(data.winAmount || 0).toLocaleString();
+
+      resultModalCard.classList.toggle('win', isWin);
+      resultModalCard.classList.toggle('loss', !isWin);
+      resultOkBtn.className = isWin ? 'modal-btn btn-win' : 'modal-btn btn-secondary';
+
+      if (isWin) {
+        resultModalTitle.textContent = 'You Won!';
+        if (data.reason === 'forfeit') {
+          resultModalText.textContent = `${data.quitterName || 'Your opponent'} quit the match. You are the winner!`;
+        } else {
+          resultModalText.textContent = 'All four of your tokens reached home!';
+        }
+        resultModalPrize.textContent = `+ KES ${formattedWin} added to your balance`;
+        resultModalPrize.style.display = 'inline-block';
+      } else {
+        resultModalTitle.textContent = 'You Lost';
+        if (data.reason === 'forfeit') {
+          resultModalText.textContent = `You quit the match. ${data.winnerName || 'Your opponent'} wins KES ${formattedWin}.`;
+        } else if (data.reason === 'forfeit_partial') {
+          resultModalText.textContent = 'You quit the match. The remaining players continue playing.';
+        } else {
+          resultModalText.textContent = `${data.winnerName || 'Your opponent'} reached home first and won KES ${formattedWin}.`;
+        }
+        resultModalPrize.style.display = 'none';
+      }
+
+      resultModal.classList.add('show');
+      playResultSound(isWin);
+    }
+
+    quitBtn.addEventListener('click', () => {
+      unlockAudio();
+      openQuitModal();
+    });
+
+    cancelQuitBtn.addEventListener('click', closeQuitModal);
+    quitModal.addEventListener('click', (e) => {
+      if (e.target === quitModal) closeQuitModal();
+    });
+
+    confirmQuitBtn.addEventListener('click', () => {
+      closeQuitModal();
+      socket.emit('quitGame');
+    });
+
+    resultOkBtn.addEventListener('click', () => {
+      resultModal.classList.remove('show');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (quitModal.classList.contains('show')) closeQuitModal();
+        else if (resultModal.classList.contains('show')) resultModal.classList.remove('show');
+      }
+    });
+
     function triggerCountdownPop() {
       countdownNumber.classList.remove('pop');
       void countdownNumber.offsetWidth;
@@ -1318,6 +1567,7 @@
       if (!inRoom || !seq || lastGoSeq === seq) return;
       lastGoSeq = seq;
       currentCountdownDeadline = null;
+      currentMatchStarted = true;
 
       if (goFlashTimeout) clearTimeout(goFlashTimeout);
       countdownOverlay.classList.add('show', 'go-flash');
@@ -1858,11 +2108,15 @@
       myMode = mode;
       myName = name;
       selectedFee = fee;
+      currentMatchStarted = false;
+      currentActiveCount = 1;
       currentDeadline = null;
       currentCountdownDeadline = null;
       currentStartSeq = 0;
       lastCountdownTickKey = null;
       lastGoSeq = 0;
+      closeQuitModal();
+      resultModal.classList.remove('show');
       hideCountdownOverlay();
       syncFeeUI();
 
@@ -1884,6 +2138,14 @@
       showGoFlash(startSeq);
     });
 
+    socket.on('leftRoom', () => {
+      exitToLobby();
+    });
+
+    socket.on('matchEnded', (data) => {
+      showResultModal(data);
+    });
+
     socket.on('stateUpdate', (state) => {
       if (!inRoom || state.roomId !== myRoomId) return;
       if (!document.getElementById('cell-0-0')) drawBoard();
@@ -1891,6 +2153,10 @@
       if (state.serverTime) {
         serverClockOffset = state.serverTime - Date.now();
       }
+
+      const activeCount = (state.activeColors || []).length;
+      currentMatchStarted = Boolean(state.started);
+      currentActiveCount = activeCount;
 
       const wasCountingDown = Boolean(currentCountdownDeadline);
       currentStartSeq = state.startSeq || 0;
@@ -1910,7 +2176,6 @@
       renderCornerLabels(state);
       updateSeatBar(state);
 
-      const activeCount = (state.activeColors || []).length;
       const pot = state.fee * state.mode;
       potBadge.textContent = `Fee: KES ${state.fee.toLocaleString()} • Pot: KES ${pot.toLocaleString()}`;
 
@@ -1931,28 +2196,6 @@
     rollBtn.addEventListener('click', () => {
       unlockAudio();
       socket.emit('rollDice');
-    });
-
-    document.getElementById('resetBtn').addEventListener('click', () => {
-      unlockAudio();
-      socket.emit('resetGame');
-    });
-
-    document.getElementById('backBtn').addEventListener('click', () => {
-      socket.emit('leaveRoom');
-      inRoom = false;
-      myRoomId = null;
-      myColor = null;
-      currentDeadline = null;
-      currentCountdownDeadline = null;
-      currentStartSeq = 0;
-      lastCountdownTickKey = null;
-      lastGoSeq = 0;
-      cornerLabels.innerHTML = '';
-      hideCountdownOverlay();
-      updateTimerUI();
-      gameScreen.style.display = 'none';
-      lobbyScreen.style.display = 'block';
     });
 
     syncSoundButtons();
