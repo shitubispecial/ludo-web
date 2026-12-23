@@ -20,6 +20,7 @@ const DEFAULT_BALANCE = 0; // Placeholder (KES) — will be loaded from Odoo lat
 const LAST_INDEX = 57; // 0..50 shared track, 51..56 home lane, 57 center star
 const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const TURN_DURATION_MS = 15000; // 15 seconds
+const MAX_CONSECUTIVE_SIXES = 3;
 
 const rooms = new Map();       // roomId -> room object
 const socketMeta = new Map();  // socketId -> { roomId, color, name }
@@ -119,6 +120,7 @@ function serializeRoom(room) {
     currentTurn: room.currentTurn,
     lastRoll: room.lastRoll,
     pendingRoll: room.pendingRoll,
+    consecutiveSixes: room.consecutiveSixes,
     movableIndices: room.movableIndices,
     activeColors: getActiveColors(room),
     playerNames: getPlayerNames(room),
@@ -163,6 +165,7 @@ function findOrCreateRoom(mode, fee) {
     currentTurn: colors[0],
     lastRoll: '-',
     pendingRoll: null,
+    consecutiveSixes: 0,
     movableIndices: [],
     turnDeadline: null,
     gameOver: false,
@@ -188,10 +191,12 @@ function addPlayerToRoom(socket, room, name) {
     room.currentTurn = openColor;
     room.pendingRoll = null;
     room.movableIndices = [];
+    room.consecutiveSixes = 0;
   }
 
   if (active.length < 2) {
     clearTurnTimer(room);
+    room.consecutiveSixes = 0;
     room.message =
       room.mode === 2
         ? 'Waiting for opponent to join (1/2)...'
@@ -242,6 +247,19 @@ function pickFrontToken(room, color, movable) {
   return bestIdx;
 }
 
+function skipTurnForThreeSixes(room, color, isAuto = false) {
+  room.consecutiveSixes = 0;
+  room.pendingRoll = null;
+  room.movableIndices = [];
+  const next = nextActiveColor(room, color);
+  room.currentTurn = next;
+  room.message = isAuto
+    ? `Time up! Auto (6): ${color} rolled three 6s in a row! Turn skipped. Turn: ${next}`
+    : `${color} rolled 6 three times in a row! Turn skipped. Turn: ${next}`;
+  startTurnTimer(room);
+  broadcastRoom(room);
+}
+
 function performMove(room, color, tokenIndex, isAuto = false) {
   const roll = room.pendingRoll;
   const currentPos = room.tokens[color][tokenIndex];
@@ -271,6 +289,7 @@ function performMove(room, color, tokenIndex, isAuto = false) {
 
   if (room.tokens[color].every((p) => p === LAST_INDEX)) {
     room.gameOver = true;
+    room.consecutiveSixes = 0;
     room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
     clearTurnTimer(room);
     broadcastRoom(room);
@@ -283,16 +302,27 @@ function performMove(room, color, tokenIndex, isAuto = false) {
   const moveNote = currentPos === -1 ? 'moved out' : 'moved front token';
 
   if (bonusTurn) {
+    const sixCount = room.consecutiveSixes;
+    const isDangerSix = roll === 6 && sixCount === MAX_CONSECUTIVE_SIXES - 1;
+    const sixNote =
+      roll === 6
+        ? isDangerSix
+          ? ` (${sixCount}/${MAX_CONSECUTIVE_SIXES} sixes — next 6 skips turn!)`
+          : ` (${sixCount}/${MAX_CONSECUTIVE_SIXES} sixes)`
+        : '';
+
     if (capturedColors.length > 0) {
-      room.message = `${prefix}${color} captured ${capturedColors.join(' & ')}! Roll again!`;
+      room.message = `${prefix}${color} captured ${capturedColors.join(' & ')}!${sixNote} Roll again!`;
     } else if (reachedHome) {
-      room.message = `${prefix}${color} got a token home! Roll again!`;
+      room.message = `${prefix}${color} got a token home!${sixNote} Roll again!`;
     } else {
+      const prompt = isDangerSix ? 'next 6 skips turn — roll again!' : 'roll again!';
       room.message = isAuto
-        ? `${prefix}${color} ${moveNote} — roll again!`
-        : `${color} rolled 6! Roll again!`;
+        ? `${prefix}${color} ${moveNote} (${sixCount}/${MAX_CONSECUTIVE_SIXES}) — ${prompt}`
+        : `${color} rolled 6 (${sixCount}/${MAX_CONSECUTIVE_SIXES})! ${prompt.charAt(0).toUpperCase() + prompt.slice(1)}`;
     }
   } else {
+    room.consecutiveSixes = 0;
     const next = nextActiveColor(room, color);
     room.currentTurn = next;
     room.message = isAuto
@@ -326,6 +356,7 @@ function startTurnTimer(room) {
         const bestIdx = pickFrontToken(room, timedOut, room.movableIndices);
         performMove(room, timedOut, bestIdx, true);
       } else {
+        room.consecutiveSixes = 0;
         const next = nextActiveColor(room, timedOut);
         room.currentTurn = next;
         room.pendingRoll = null;
@@ -337,17 +368,33 @@ function startTurnTimer(room) {
       return;
     }
 
-    // Case 2: Never rolled, auto-roll and play the front legal token
+    // Case 2: Never rolled, auto-roll and check the three-sixes rule
     const roll = crypto.randomInt(1, 7);
     room.lastRoll = roll;
+
+    if (roll === 6) {
+      room.consecutiveSixes += 1;
+      if (room.consecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
+        skipTurnForThreeSixes(room, timedOut, true);
+        return;
+      }
+    } else {
+      room.consecutiveSixes = 0;
+    }
+
     const movable = getMovableTokens(room, timedOut, roll);
 
     if (movable.length === 0) {
       room.pendingRoll = null;
       room.movableIndices = [];
       if (roll === 6) {
-        room.message = `Time up! Auto (6): ${timedOut} had no moves — roll again!`;
+        const prompt =
+          room.consecutiveSixes === MAX_CONSECUTIVE_SIXES - 1
+            ? 'next 6 skips turn — roll again!'
+            : 'roll again!';
+        room.message = `Time up! Auto (6): ${timedOut} had no moves (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}) — ${prompt}`;
       } else {
+        room.consecutiveSixes = 0;
         const next = nextActiveColor(room, timedOut);
         room.currentTurn = next;
         room.message = `Time up! Auto (${roll}): ${timedOut} had no moves. Turn: ${next}`;
@@ -386,6 +433,7 @@ function leaveCurrentRoom(socket) {
     rooms.delete(room.id);
   } else {
     if (!room.gameOver && leavingColor === room.currentTurn) {
+      room.consecutiveSixes = 0;
       const next = nextActiveColor(room, leavingColor);
       room.currentTurn = next;
       room.pendingRoll = null;
@@ -397,6 +445,7 @@ function leaveCurrentRoom(socket) {
       startTurnTimer(room);
     } else if (remaining.length < 2) {
       clearTurnTimer(room);
+      room.consecutiveSixes = 0;
       if (!room.gameOver) {
         room.message = `${leavingColor} left. Waiting for another player...`;
       }
@@ -469,14 +518,30 @@ io.on('connection', (socket) => {
 
     const roll = crypto.randomInt(1, 7);
     room.lastRoll = roll;
+
+    if (roll === 6) {
+      room.consecutiveSixes += 1;
+      if (room.consecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
+        skipTurnForThreeSixes(room, color, false);
+        return;
+      }
+    } else {
+      room.consecutiveSixes = 0;
+    }
+
     const movable = getMovableTokens(room, color, roll);
 
     if (movable.length === 0) {
       room.pendingRoll = null;
       room.movableIndices = [];
       if (roll === 6) {
-        room.message = `${color} rolled 6 (no moves) — roll again!`;
+        const prompt =
+          room.consecutiveSixes === MAX_CONSECUTIVE_SIXES - 1
+            ? 'next 6 skips turn — roll again!'
+            : 'roll again!';
+        room.message = `${color} rolled 6 (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}, no moves) — ${prompt}`;
       } else {
+        room.consecutiveSixes = 0;
         const next = nextActiveColor(room, color);
         room.currentTurn = next;
         room.message = `${color} rolled ${roll} (no moves). Turn: ${next}`;
@@ -484,7 +549,10 @@ io.on('connection', (socket) => {
     } else {
       room.pendingRoll = roll;
       room.movableIndices = movable;
-      room.message = `${color} rolled ${roll} — tap a glowing token!`;
+      room.message =
+        roll === 6
+          ? `${color} rolled 6 (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}) — tap a glowing token!`
+          : `${color} rolled ${roll} — tap a glowing token!`;
     }
 
     startTurnTimer(room);
@@ -521,6 +589,7 @@ io.on('connection', (socket) => {
     room.tokens = createEmptyTokens();
     room.lastRoll = '-';
     room.pendingRoll = null;
+    room.consecutiveSixes = 0;
     room.movableIndices = [];
     room.gameOver = false;
 
