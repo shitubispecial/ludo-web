@@ -143,16 +143,14 @@ function clearTurnTimer(room) {
   room.turnDeadline = null;
 }
 
-function findOrCreateRoom(mode, fee) {
-  for (const room of rooms.values()) {
-    const count = Object.keys(room.players).length;
-    if (room.mode === mode && room.fee === fee && !room.gameOver && count < mode) {
-      return room;
-    }
-  }
+// Always creates a fresh waiting room — never auto-pairs with another waiting player
+function createNewRoom(mode, fee) {
+  let id;
+  do {
+    const shortCode = crypto.randomBytes(2).toString('hex').toUpperCase();
+    id = `${mode}P-${shortCode}`;
+  } while (rooms.has(id));
 
-  const shortCode = crypto.randomBytes(2).toString('hex').toUpperCase();
-  const id = `${mode}P-${shortCode}`;
   const colors = MODE_COLORS[mode];
 
   const room = {
@@ -456,22 +454,25 @@ function leaveCurrentRoom(socket) {
   broadcastLobbyStats();
 }
 
+function handleCreateMatch(socket, payload) {
+  leaveCurrentRoom(socket);
+
+  const mode = Number(payload && payload.mode) === 4 ? 4 : 2;
+  const rawFee = Number(payload && payload.fee);
+  const fee = ALLOWED_FEES.has(rawFee) ? rawFee : 50;
+  const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
+
+  const room = createNewRoom(mode, fee);
+  addPlayerToRoom(socket, room, name);
+}
+
 io.on('connection', (socket) => {
   sendBalance(socket, DEFAULT_BALANCE);
   socket.emit('lobbyStats', getLobbyStats());
   socket.emit('openMatches', getOpenMatches());
 
-  socket.on('joinGame', (payload) => {
-    leaveCurrentRoom(socket);
-
-    const mode = Number(payload && payload.mode) === 4 ? 4 : 2;
-    const rawFee = Number(payload && payload.fee);
-    const fee = ALLOWED_FEES.has(rawFee) ? rawFee : 50;
-    const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
-
-    const room = findOrCreateRoom(mode, fee);
-    addPlayerToRoom(socket, room, name);
-  });
+  socket.on('createMatch', (payload) => handleCreateMatch(socket, payload));
+  socket.on('joinGame', (payload) => handleCreateMatch(socket, payload));
 
   socket.on('joinRoom', (payload) => {
     const roomId = String((payload && payload.roomId) || '').trim();
