@@ -48,8 +48,42 @@ function getLobbyStats() {
   return { twoPlayerOnline, fourPlayerOnline };
 }
 
+function getOpenMatches() {
+  const twoPlayer = [];
+  const fourPlayer = [];
+
+  rooms.forEach((room) => {
+    const playerList = Object.values(room.players);
+    const count = playerList.length;
+    if (room.gameOver || count === 0 || count >= room.mode) return;
+
+    const entry = {
+      roomId: room.id,
+      mode: room.mode,
+      fee: room.fee,
+      winAmount: Math.round(room.fee * room.mode * 0.9),
+      playersCount: count,
+      maxPlayers: room.mode,
+      spotsLeft: room.mode - count,
+      waitingPlayers: playerList.map((p) => ({ name: p.name, color: p.color })),
+      inProgress: count >= 2
+    };
+
+    if (room.mode === 2) twoPlayer.push(entry);
+    if (room.mode === 4) fourPlayer.push(entry);
+  });
+
+  // Put matches closest to full first, then lowest fee
+  const sorter = (a, b) => a.spotsLeft - b.spotsLeft || a.fee - b.fee;
+  twoPlayer.sort(sorter);
+  fourPlayer.sort(sorter);
+
+  return { twoPlayer, fourPlayer };
+}
+
 function broadcastLobbyStats() {
   io.emit('lobbyStats', getLobbyStats());
+  io.emit('openMatches', getOpenMatches());
 }
 
 function getActiveColors(room) {
@@ -140,6 +174,46 @@ function findOrCreateRoom(mode, fee) {
   return room;
 }
 
+function addPlayerToRoom(socket, room, name) {
+  const taken = new Set(Object.values(room.players).map((p) => p.color));
+  const openColor = room.colors.find((c) => !taken.has(c));
+  if (!openColor) return false;
+
+  room.players[socket.id] = { color: openColor, name };
+  socketMeta.set(socket.id, { roomId: room.id, color: openColor, name });
+  socket.join(room.id);
+
+  const active = getActiveColors(room);
+  if (!active.includes(room.currentTurn)) {
+    room.currentTurn = openColor;
+    room.pendingRoll = null;
+    room.movableIndices = [];
+  }
+
+  if (active.length < 2) {
+    clearTurnTimer(room);
+    room.message =
+      room.mode === 2
+        ? 'Waiting for opponent to join (1/2)...'
+        : `Waiting for players (${active.length}/4)...`;
+  } else if (!room.turnTimer && !room.gameOver) {
+    room.message = `Turn: ${room.currentTurn} (Roll Dice)`;
+    startTurnTimer(room);
+  }
+
+  socket.emit('assigned', {
+    color: openColor,
+    roomId: room.id,
+    mode: room.mode,
+    fee: room.fee,
+    name
+  });
+
+  broadcastRoom(room);
+  broadcastLobbyStats();
+  return true;
+}
+
 function toGlobalIndex(color, pos) {
   if (pos < 0 || pos > 50) return null;
   return (pos + OFFSETS[color]) % 52;
@@ -200,6 +274,7 @@ function performMove(room, color, tokenIndex, isAuto = false) {
     room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
     clearTurnTimer(room);
     broadcastRoom(room);
+    broadcastLobbyStats();
     return;
   }
 
@@ -335,6 +410,7 @@ function leaveCurrentRoom(socket) {
 io.on('connection', (socket) => {
   sendBalance(socket, DEFAULT_BALANCE);
   socket.emit('lobbyStats', getLobbyStats());
+  socket.emit('openMatches', getOpenMatches());
 
   socket.on('joinGame', (payload) => {
     leaveCurrentRoom(socket);
@@ -345,41 +421,34 @@ io.on('connection', (socket) => {
     const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
 
     const room = findOrCreateRoom(mode, fee);
-    const taken = new Set(Object.values(room.players).map((p) => p.color));
-    const openColor = room.colors.find((c) => !taken.has(c));
+    addPlayerToRoom(socket, room, name);
+  });
 
-    room.players[socket.id] = { color: openColor, name };
-    socketMeta.set(socket.id, { roomId: room.id, color: openColor, name });
-    socket.join(room.id);
+  socket.on('joinRoom', (payload) => {
+    const roomId = String((payload && payload.roomId) || '').trim();
+    const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
+    const room = rooms.get(roomId);
 
-    const active = getActiveColors(room);
-    if (!active.includes(room.currentTurn)) {
-      room.currentTurn = openColor;
-      room.pendingRoll = null;
-      room.movableIndices = [];
+    if (!room || room.gameOver) {
+      socket.emit('joinError', { message: 'That match is no longer available.' });
+      socket.emit('openMatches', getOpenMatches());
+      return;
     }
 
-    if (active.length < 2) {
-      clearTurnTimer(room);
-      room.message =
-        mode === 2
-          ? 'Waiting for opponent to join (1/2)...'
-          : `Waiting for players (${active.length}/4)...`;
-    } else if (!room.turnTimer && !room.gameOver) {
-      room.message = `Turn: ${room.currentTurn} (Roll Dice)`;
-      startTurnTimer(room);
+    const currentMeta = socketMeta.get(socket.id);
+    if (currentMeta && currentMeta.roomId === room.id) return;
+
+    if (Object.keys(room.players).length >= room.mode) {
+      socket.emit('joinError', { message: 'That match is already full.' });
+      socket.emit('openMatches', getOpenMatches());
+      return;
     }
 
-    socket.emit('assigned', {
-      color: openColor,
-      roomId: room.id,
-      mode: room.mode,
-      fee: room.fee,
-      name
-    });
-
-    broadcastRoom(room);
-    broadcastLobbyStats();
+    leaveCurrentRoom(socket);
+    if (!addPlayerToRoom(socket, room, name)) {
+      socket.emit('joinError', { message: 'Could not join that match.' });
+      socket.emit('openMatches', getOpenMatches());
+    }
   });
 
   socket.on('rollDice', () => {
@@ -469,6 +538,7 @@ io.on('connection', (socket) => {
     }
 
     broadcastRoom(room);
+    broadcastLobbyStats();
   });
 
   socket.on('leaveRoom', () => {
