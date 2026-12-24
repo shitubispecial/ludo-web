@@ -1013,31 +1013,6 @@
     #timerFill.warning { background: #f39c12; }
     #timerFill.urgent  { background: #e74c3c; }
 
-    #timerBox {
-      min-width: 56px;
-      height: 50px;
-      padding: 0 10px;
-      background: #0f3460;
-      color: #fff;
-      font-size: 1.2rem;
-      font-weight: bold;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 2px solid #2ecc71;
-    }
-    #timerBox.warning { border-color: #f39c12; color: #f1c40f; }
-    #timerBox.urgent {
-      border-color: #e74c3c;
-      color: #ff6b6b;
-      animation: blink 0.5s infinite alternate;
-    }
-    @keyframes blink {
-      from { transform: scale(1); }
-      to   { transform: scale(1.08); }
-    }
-
     /* ---------- Real 3D Player Dice Button ---------- */
     .dice-control {
       display: flex;
@@ -1486,7 +1461,6 @@
     <div id="controls">
       <div id="turnInfo">Waiting for players...</div>
       <div id="timerTrack"><div id="timerFill"></div></div>
-      <div id="timerBox" title="Seconds left in this turn">--</div>
 
       <div class="dice-control">
         <button type="button" class="dice-btn" id="rollBtn" aria-label="Roll dice" disabled>
@@ -1677,7 +1651,6 @@
     const countdownNumber = document.getElementById('countdownNumber');
     const countdownSub = document.getElementById('countdownSub');
     const turnInfo = document.getElementById('turnInfo');
-    const timerBox = document.getElementById('timerBox');
     const timerFill = document.getElementById('timerFill');
     const rollBtn = document.getElementById('rollBtn');
     const diceStage = document.getElementById('diceStage');
@@ -2688,7 +2661,41 @@
       hideThreeSixesBanner();
       closeQuitModal();
       hideCountdownOverlay();
-      updateTimerUI();
+      function updateTimerUI() {
+      if (!currentDeadline) {
+        timerFill.style.width = '0%';
+        timerFill.classList.remove('warning', 'urgent');
+        lastTimerWarnKey = null;
+        return;
+      }
+
+      const nowServer = Date.now() + serverClockOffset;
+      const msLeft = Math.max(0, currentDeadline - nowServer);
+      const secsLeft = Math.ceil(msLeft / 1000);
+      const pct = Math.min(100, (msLeft / TURN_DURATION_MS) * 100);
+
+      timerFill.style.width = `${pct}%`;
+
+      const isUrgent = secsLeft <= 3;
+      const isWarning = secsLeft > 3 && secsLeft <= 5;
+      timerFill.classList.toggle('warning', isWarning);
+      timerFill.classList.toggle('urgent', isUrgent);
+
+      if (
+        inRoom &&
+        currentMatchStarted &&
+        !currentCountdownDeadline &&
+        currentActiveCount >= 2 &&
+        secsLeft >= 1 &&
+        secsLeft <= 3
+      ) {
+        const warnKey = `${currentDeadline}-${secsLeft}`;
+        if (lastTimerWarnKey !== warnKey) {
+          lastTimerWarnKey = warnKey;
+          playLowTimerSound(secsLeft, currentTurnColor === myColor);
+        }
+      }
+    };
       gameScreen.style.display = 'none';
       lobbyScreen.style.display = 'block';
     }
