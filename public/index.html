@@ -6,37 +6,53 @@
   <title>Online Ludo</title>
   <style>
     * { box-sizing: border-box; }
+
     body {
-      font-family: Arial, sans-serif;
+      margin: 0;
+      min-height: 100vh;
       background: #1a1a2e;
-      color: #fff;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      margin: 0;
-      padding: 12px;
+      padding: 16px 12px 28px;
     }
 
-    /* ---------- Lobby Shell ---------- */
+    /* ---------- Lobby Screen ---------- */
     #lobbyScreen {
-      width: min(96vw, 520px);
-      background: #16213e;
-      border-radius: 16px;
-      box-shadow: 0 12px 36px rgba(0,0,0,0.45);
-      overflow: hidden;
-      border: 1px solid rgba(255,255,255,0.08);
+      width: min(94vw, 520px);
     }
     .lobby-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
       flex-wrap: wrap;
-      padding: 14px 18px;
-      background: #0f172a;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.32rem;
+      font-weight: bold;
+      letter-spacing: 0.2px;
+    }
+    .brand-icon {
+      display: grid;
+      grid-template-columns: repeat(2, 9px);
+      gap: 3px;
+      padding: 5px;
+      border-radius: 9px;
+      background: #16213e;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+    }
+    .brand-icon span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: block;
     }
     .header-right {
       display: flex;
@@ -44,484 +60,429 @@
       gap: 8px;
       flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 1.2rem;
-      font-weight: bold;
-    }
-    .brand-icon {
-      display: grid;
-      grid-template-columns: repeat(2, 8px);
-      grid-template-rows: repeat(2, 8px);
-      gap: 2px;
-    }
-    .brand-icon span { border-radius: 2px; }
-
     .balance-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.84rem;
-      font-weight: bold;
-      background: rgba(241, 196, 15, 0.14);
-      color: #f1c40f;
-      border: 1px solid rgba(241, 196, 15, 0.45);
       padding: 5px 11px;
       border-radius: 999px;
+      background: #0f3460;
+      border: 1px solid rgba(241, 196, 15, 0.45);
+      color: #f1c40f;
+      font-size: 0.8rem;
+      font-weight: bold;
       white-space: nowrap;
     }
     .balance-label {
-      font-size: 0.68rem;
+      color: #cbd5e1;
+      font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.4px;
-      color: #cbd5e1;
-      font-weight: normal;
     }
-
     .sound-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.78rem;
-      font-weight: bold;
-      background: rgba(148, 163, 184, 0.16);
-      color: #e2e8f0;
-      border: 1px solid rgba(255,255,255,0.16);
       padding: 5px 10px;
       border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #16213e;
+      color: #f8fafc;
+      font-size: 0.78rem;
+      font-weight: bold;
       cursor: pointer;
-      white-space: nowrap;
     }
-    .sound-btn:hover { background: rgba(148, 163, 184, 0.28); }
+    .sound-btn:hover { border-color: #f1c40f; }
     .sound-btn.muted {
       color: #94a3b8;
-      border-color: rgba(255,255,255,0.08);
-      opacity: 0.75;
+      border-color: rgba(148, 163, 184, 0.25);
     }
-
-    .quit-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.8rem;
-      font-weight: bold;
-      background: #e74c3c;
-      color: #fff;
-      border: 1px solid #ff7675;
-      padding: 5px 14px;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 0.15s ease;
-    }
-    .quit-btn:hover { background: #c0392b; }
-
     .online-pill {
-      font-size: 0.78rem;
-      background: rgba(46, 204, 113, 0.16);
-      color: #2ecc71;
       padding: 5px 10px;
       border-radius: 999px;
+      background: rgba(46, 204, 113, 0.16);
+      border: 1px solid rgba(46, 204, 113, 0.45);
+      color: #6ee7b7;
+      font-size: 0.78rem;
       font-weight: bold;
       white-space: nowrap;
+    }
+    .quit-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(231, 76, 60, 0.65);
+      background: rgba(231, 76, 60, 0.18);
+      color: #ff8a80;
+      font-size: 0.78rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .quit-btn:hover {
+      background: #e74c3c;
+      color: #fff;
     }
 
     .lobby-nav {
-      display: flex;
-      gap: 18px;
-      padding: 8px 20px 0;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
-      overflow-x: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #16213e;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .nav-tab {
-      background: transparent;
-      border: none;
-      font-size: 0.95rem;
-      font-weight: bold;
-      color: #94a3b8;
-      padding: 10px 4px 12px;
-      border-bottom: 3px solid transparent;
-      letter-spacing: 0.3px;
-      cursor: pointer;
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: center;
       gap: 7px;
-      white-space: nowrap;
+      padding: 9px 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.92rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .nav-tab:hover { color: #e2e8f0; }
     .nav-tab.active {
+      background: #e94560;
       color: #fff;
-      border-bottom-color: #e94560;
     }
     .tab-badge {
-      font-size: 0.7rem;
-      font-weight: bold;
-      padding: 2px 7px;
+      padding: 1px 7px;
       border-radius: 999px;
-      background: rgba(148, 163, 184, 0.22);
-      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.16);
+      font-size: 0.74rem;
+      color: inherit;
     }
     .tab-badge.live {
       background: #2ecc71;
       color: #0b1f14;
     }
 
-    .home-section, .instant-section {
-      padding: 20px;
-    }
+    .home-section { display: block; }
     .instant-section { display: none; }
 
     .section-title {
-      font-size: 1.15rem;
       margin: 0 0 4px;
+      font-size: 1.2rem;
     }
     .section-sub {
-      font-size: 0.88rem;
-      color: #a0aec0;
-      margin: 0 0 16px;
+      margin: 0 0 14px;
+      font-size: 0.86rem;
+      color: #94a3b8;
+      line-height: 1.38;
     }
 
     .player-setup {
-      background: #0f1a33;
+      background: #16213e;
+      border-radius: 14px;
       padding: 14px;
-      border-radius: 12px;
-      margin-bottom: 18px;
-      border: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .field-label {
       display: block;
       font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: #94a3b8;
-      margin-bottom: 6px;
       font-weight: bold;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
     }
-    #playerName, #instantPlayerName {
+    #playerName,
+    #instantPlayerName {
       width: 100%;
-      padding: 10px 12px;
-      font-size: 0.98rem;
+      padding: 9px 12px;
       border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: #1a2542;
-      color: #fff;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.94rem;
       outline: none;
     }
     #playerName { margin-bottom: 12px; }
-    #playerName:focus, #instantPlayerName:focus { border-color: #e94560; }
+    #playerName:focus,
+    #instantPlayerName:focus { border-color: #f1c40f; }
+
+    .fee-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .fee-pill {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .fee-pill.active {
+      background: #f1c40f;
+      border-color: #f1c40f;
+      color: #0f172a;
+    }
 
     .instant-name-bar {
       display: flex;
       align-items: center;
       gap: 10px;
-      background: #0f1a33;
+      margin-bottom: 12px;
+      background: #16213e;
       padding: 10px 12px;
       border-radius: 10px;
-      margin-bottom: 12px;
-      border: 1px solid rgba(255,255,255,0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .instant-name-bar label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: #94a3b8;
+      font-size: 0.8rem;
       font-weight: bold;
+      color: #cbd5e1;
       white-space: nowrap;
     }
 
     .mode-filter-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
       margin-bottom: 12px;
     }
     .filter-pill {
-      padding: 8px 6px;
-      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: #16213e;
+      color: #cbd5e1;
+      font-size: 0.8rem;
       font-weight: bold;
-      border-radius: 8px;
-      background: #0f1a33;
-      color: #94a3b8;
-      border: 2px solid rgba(255,255,255,0.08);
       cursor: pointer;
-      white-space: nowrap;
     }
-    .filter-pill:hover { color: #e2e8f0; border-color: rgba(255,255,255,0.2); }
     .filter-pill.active {
-      background: rgba(233, 69, 96, 0.18);
-      border-color: #e94560;
+      background: #0f3460;
+      border-color: #93c5fd;
       color: #fff;
     }
 
     .host-bar {
-      background: #0f1a33;
-      border: 1px solid rgba(255,255,255,0.08);
+      background: #16213e;
       border-radius: 12px;
       padding: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
     }
     .host-bar-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .host-bar-label {
-      font-size: 0.78rem;
-      color: #cbd5e1;
+      font-size: 0.84rem;
       font-weight: bold;
+      color: #e2e8f0;
     }
     #hostFeeSelect {
       padding: 6px 10px;
-      border-radius: 7px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: #1a2542;
-      color: #fff;
-      font-size: 0.85rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #0f172a;
+      color: #f1c40f;
       font-weight: bold;
-      outline: none;
-      cursor: pointer;
+      font-size: 0.84rem;
     }
-    #hostFeeSelect:focus { border-color: #e94560; }
     .host-btn-row {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
     .host-btn-row.single {
       grid-template-columns: 1fr;
     }
     .host-btn {
-      padding: 9px 12px;
-      font-size: 0.85rem;
-      font-weight: bold;
+      padding: 9px 10px;
       border-radius: 8px;
       border: none;
       background: #e94560;
       color: #fff;
+      font-size: 0.82rem;
+      font-weight: bold;
       cursor: pointer;
     }
-    .host-btn:hover { background: #ff5773; }
+    .host-btn:hover { background: #d63651; }
     .host-btn.hidden { display: none; }
 
     #instantNotice {
       display: none;
-      background: rgba(233, 69, 96, 0.2);
-      border: 1px solid #e94560;
-      color: #ffd5dc;
-      font-size: 0.85rem;
+      margin-bottom: 12px;
       padding: 9px 12px;
       border-radius: 8px;
-      margin-bottom: 14px;
+      background: rgba(231, 76, 60, 0.18);
+      border: 1px solid #e74c3c;
+      color: #ffb3ad;
+      font-size: 0.84rem;
+      font-weight: bold;
     }
 
-    .match-group {
-      margin-bottom: 18px;
-    }
+    .match-group { margin-bottom: 14px; }
     .match-group.hidden { display: none; }
-    .match-group:last-child { margin-bottom: 0; }
     .group-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .group-title {
-      display: inline-flex;
+      display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.98rem;
-      font-weight: bold;
       margin: 0;
+      font-size: 0.96rem;
     }
     .group-count {
-      font-size: 0.74rem;
-      color: #93c5fd;
-      background: rgba(59, 130, 246, 0.16);
-      padding: 3px 9px;
-      border-radius: 999px;
+      font-size: 0.78rem;
+      color: #94a3b8;
       font-weight: bold;
     }
     .match-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
+    .empty-matches {
+      background: #16213e;
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 0.84rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+    }
+    .empty-matches button {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: none;
+      background: #0f3460;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .empty-matches button:hover { background: #1d4e89; }
+
     .match-card {
       width: 100%;
-      background: linear-gradient(145deg, #1f2e54, #14203d);
-      border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
-      padding: 12px 14px;
-      color: #fff;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      cursor: pointer;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      background: #16213e;
+      color: #f8fafc;
       text-align: left;
-      transition: transform 0.12s ease, border-color 0.15s ease;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .match-card:hover {
+      border-color: #e94560;
+      transform: translateY(-1px);
     }
     .match-card.stake-match {
       border-color: rgba(241, 196, 15, 0.55);
     }
-    .match-card:hover {
-      transform: translateY(-1px);
-      border-color: #2ecc71;
-    }
-    .match-card:active { transform: translateY(0); }
     .match-info {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       min-width: 0;
-      flex: 1;
     }
     .match-players {
       display: flex;
-      align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
-      font-size: 0.92rem;
-      font-weight: bold;
+      gap: 5px;
     }
     .player-chip {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      background: rgba(15, 23, 42, 0.7);
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 999px;
+      background: #0f172a;
       font-size: 0.78rem;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      font-weight: bold;
     }
     .match-meta {
       display: flex;
-      align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
-      font-size: 0.78rem;
-      color: #a0aec0;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.74rem;
+      color: #94a3b8;
     }
     .status-tag {
-      font-size: 0.7rem;
+      color: #6ee7b7;
       font-weight: bold;
-      padding: 2px 7px;
+    }
+    .stake-match-tag {
+      padding: 1px 6px;
       border-radius: 999px;
       background: rgba(241, 196, 15, 0.18);
       color: #f1c40f;
-    }
-    .stake-match-tag {
-      font-size: 0.68rem;
       font-weight: bold;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(241, 196, 15, 0.14);
-      border: 1px solid rgba(241, 196, 15, 0.45);
-      color: #f1c40f;
     }
     .stake-btn {
-      background: #2ecc71;
-      color: #0b1f14;
-      border-radius: 10px;
-      padding: 9px 14px;
-      min-width: 96px;
-      text-align: center;
       flex-shrink: 0;
-    }
-    .stake-amount {
-      font-size: 0.98rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: #e94560;
+      color: #fff;
       font-weight: bold;
-      display: block;
-      line-height: 1.1;
     }
+    .stake-amount { font-size: 0.85rem; }
     .stake-action {
       font-size: 0.68rem;
-      font-weight: bold;
+      opacity: 0.92;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
-      display: block;
-      margin-top: 3px;
-      opacity: 0.85;
-    }
-    .empty-matches {
-      background: #0f1a33;
-      border: 1px dashed rgba(255,255,255,0.16);
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-      font-size: 0.85rem;
-      color: #94a3b8;
-    }
-    .empty-matches button {
-      margin-top: 8px;
-      background: rgba(233, 69, 96, 0.15);
-      border: 1px solid #e94560;
-      color: #ff8ca0;
-      padding: 6px 13px;
-      border-radius: 6px;
-      font-size: 0.8rem;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .empty-matches button:hover {
-      background: rgba(233, 69, 96, 0.28);
-      color: #fff;
-    }
-
-    .fee-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-    @media (max-width: 420px) {
-      .fee-row { grid-template-columns: repeat(2, 1fr); }
-    }
-    .fee-pill {
-      padding: 9px 6px;
-      font-size: 0.9rem;
-      font-weight: bold;
-      border-radius: 8px;
-      background: #1a2542;
-      color: #cbd5e1;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-    .fee-pill:hover { background: #233258; }
-    .fee-pill.active {
-      background: rgba(233, 69, 96, 0.18);
-      border-color: #e94560;
-      color: #fff;
+      letter-spacing: 0.3px;
     }
 
     .mode-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: 1fr;
       gap: 12px;
     }
-    @media (max-width: 440px) {
-      .mode-grid { grid-template-columns: 1fr; }
+    @media (min-width: 480px) {
+      .mode-grid {
+        grid-template-columns: 1fr 1fr;
+      }
     }
     .mode-card {
-      background: linear-gradient(145deg, #1f2e54, #14203d);
-      border: 2px solid rgba(255,255,255,0.1);
-      border-radius: 14px;
-      padding: 18px 16px;
-      color: #fff;
-      text-align: left;
-      cursor: pointer;
+      width: 100%;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      transition: transform 0.12s ease, border-color 0.15s ease;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      background: #16213e;
+      color: #f8fafc;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
     .mode-card:hover {
       transform: translateY(-2px);
@@ -676,7 +637,7 @@
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
     }
 
-    /* ---------- Opponent Mini Dice Layer (Center of Each Opponent Box) ---------- */
+    /* ---------- Opponent Mini Dice Layer ---------- */
     #opponentDiceLayer {
       position: absolute;
       inset: 4px;
@@ -708,9 +669,7 @@
     .opp-dice-box.color-yellow { --turn-border: #f9e79f; --turn-glow: rgba(241, 196, 15, 0.85); }
     .opp-dice-box.color-blue   { --turn-border: #74b9ff; --turn-glow: rgba(52, 152, 219, 0.75); }
 
-    .opp-dice-box.online {
-      opacity: 0.85;
-    }
+    .opp-dice-box.online { opacity: 0.85; }
     .opp-dice-box.is-turn {
       opacity: 1;
       border-color: var(--turn-border, #f1c40f);
@@ -741,12 +700,8 @@
       align-items: center;
       justify-content: center;
     }
-    .opp-dice-stage.rolling {
-      animation: oppDiceBounce 0.68s ease-in-out infinite;
-    }
-    .opp-dice-stage.landed {
-      animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
-    }
+    .opp-dice-stage.rolling { animation: oppDiceBounce 0.68s ease-in-out infinite; }
+    .opp-dice-stage.landed { animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1); }
     @keyframes oppDiceBounce {
       0%   { transform: translateY(0) scale(1); }
       20%  { transform: translateY(-9px) scale(1.1); }
@@ -826,6 +781,82 @@
       100% { transform: translate(-50%, -50%) scale(1.95); opacity: 0; }
     }
 
+    /* ---------- Three Consecutive Sixes Warning Banner ---------- */
+    #threeSixesBanner {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(86%, 320px);
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(192, 57, 43, 0.96), rgba(120, 29, 22, 0.96));
+      border: 2.5px solid #f1c40f;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 26px rgba(231, 76, 60, 0.85);
+      z-index: 16;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+    }
+    #threeSixesBanner.show {
+      display: flex;
+      animation:
+        threeSixesShake 0.48s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        threeSixesFade 2.8s ease forwards;
+    }
+    .sixes-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+    .six-chip {
+      width: clamp(26px, 7.5vw, 32px);
+      height: clamp(26px, 7.5vw, 32px);
+      border-radius: 7px;
+      background: #fff;
+      color: #c0392b;
+      font-size: clamp(0.95rem, 3.6vw, 1.15rem);
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #f1c40f;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .three-sixes-title {
+      font-size: clamp(1.1rem, 4.4vw, 1.4rem);
+      font-weight: bold;
+      letter-spacing: 1px;
+      color: #f1c40f;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+    .three-sixes-sub {
+      font-size: clamp(0.84rem, 3vw, 0.95rem);
+      font-weight: bold;
+      line-height: 1.3;
+      color: #fff;
+    }
+    @keyframes threeSixesShake {
+      0%   { transform: translate(-50%, -50%) scale(0.75); }
+      22%  { transform: translate(-50%, -50%) translateX(-10px) scale(1.06); }
+      44%  { transform: translate(-50%, -50%) translateX(10px) scale(1.04); }
+      66%  { transform: translate(-50%, -50%) translateX(-6px) scale(1.02); }
+      84%  { transform: translate(-50%, -50%) translateX(5px) scale(1.01); }
+      100% { transform: translate(-50%, -50%) translateX(0) scale(1); }
+    }
+    @keyframes threeSixesFade {
+      0%   { opacity: 0; }
+      7%   { opacity: 1; }
+      80%  { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
     #countdownOverlay {
       display: none;
       position: absolute;
@@ -855,9 +886,7 @@
       text-transform: uppercase;
       color: #f1c40f;
     }
-    #countdownOverlay.go-flash #countdownLabel {
-      color: #a7f3d0;
-    }
+    #countdownOverlay.go-flash #countdownLabel { color: #a7f3d0; }
     #countdownNumber {
       font-size: clamp(4.2rem, 22vw, 7.5rem);
       font-weight: bold;
@@ -869,9 +898,7 @@
       color: #2ecc71;
       text-shadow: 0 0 32px rgba(46, 204, 113, 0.9);
     }
-    #countdownNumber.pop {
-      animation: countdownPop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
-    }
+    #countdownNumber.pop { animation: countdownPop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1); }
     @keyframes countdownPop {
       0%   { transform: scale(1.55); opacity: 0.35; }
       100% { transform: scale(1); opacity: 1; }
@@ -967,7 +994,9 @@
       font-weight: bold;
       text-align: center;
       flex: 1 1 100%;
+      transition: color 0.2s ease;
     }
+    #turnInfo.penalty { color: #ff7675; }
     #timerTrack {
       flex: 1 1 100%;
       height: 6px;
@@ -1016,7 +1045,6 @@
       align-items: center;
       gap: 7px;
     }
-
     .dice-btn {
       position: relative;
       width: 80px;
@@ -1033,16 +1061,9 @@
       -webkit-tap-highlight-color: transparent;
       transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
     }
-    .dice-btn:hover:not(:disabled) {
-      transform: translateY(-2px);
-    }
-    .dice-btn:active:not(:disabled) {
-      transform: scale(0.95);
-    }
-    .dice-btn:disabled {
-      cursor: not-allowed;
-      opacity: 0.55;
-    }
+    .dice-btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .dice-btn:active:not(:disabled) { transform: scale(0.95); }
+    .dice-btn:disabled { cursor: not-allowed; opacity: 0.55; }
     .dice-btn.just-rolled {
       opacity: 1;
       border-color: rgba(241, 196, 15, 0.8);
@@ -1060,12 +1081,8 @@
       box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
     }
     @keyframes diceReadyPulse {
-      from {
-        box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.25), 0 0 12px rgba(241, 196, 15, 0.35);
-      }
-      to {
-        box-shadow: 0 0 0 5px rgba(241, 196, 15, 0.35), 0 0 26px rgba(241, 196, 15, 0.72);
-      }
+      from { box-shadow: 0 0 0 2px rgba(241, 196, 15, 0.25), 0 0 12px rgba(241, 196, 15, 0.35); }
+      to   { box-shadow: 0 0 0 5px rgba(241, 196, 15, 0.35), 0 0 26px rgba(241, 196, 15, 0.72); }
     }
 
     .dice-stage {
@@ -1076,12 +1093,8 @@
       align-items: center;
       justify-content: center;
     }
-    .dice-stage.rolling {
-      animation: diceBounce 0.68s ease-in-out infinite;
-    }
-    .dice-stage.landed {
-      animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1);
-    }
+    .dice-stage.rolling { animation: diceBounce 0.68s ease-in-out infinite; }
+    .dice-stage.landed { animation: diceLandPop 0.24s cubic-bezier(0.2, 1.5, 0.4, 1); }
     @keyframes diceBounce {
       0%   { transform: translateY(0) scale(1); }
       20%  { transform: translateY(-16px) scale(1.1); }
@@ -1143,7 +1156,6 @@
     .dice-face.face-5 { transform: rotateY(-90deg) translateZ(29px); }
     .dice-face.face-6 { transform: rotateY(180deg) translateZ(29px); }
 
-    /* Proportional face sizing & 3D depth for opponents' mini dice */
     .opp-dice-box .dice-face {
       width: var(--opp-die);
       height: var(--opp-die);
@@ -1179,7 +1191,6 @@
       height: calc(var(--opp-die) * 0.25);
     }
 
-    /* Authentic 3x3 pip positions */
     .p-tl { grid-row: 1; grid-column: 1; }
     .p-tr { grid-row: 1; grid-column: 3; }
     .p-ml { grid-row: 2; grid-column: 1; }
@@ -1268,20 +1279,11 @@
       border-radius: 9px;
       cursor: pointer;
     }
-    .btn-danger {
-      background: #e74c3c;
-      color: #fff;
-    }
+    .btn-danger { background: #e74c3c; color: #fff; }
     .btn-danger:hover { background: #c0392b; }
-    .btn-secondary {
-      background: #334155;
-      color: #f1f5f9;
-    }
+    .btn-secondary { background: #334155; color: #f1f5f9; }
     .btn-secondary:hover { background: #475569; }
-    .btn-win {
-      background: #2ecc71;
-      color: #0b1f14;
-    }
+    .btn-win { background: #2ecc71; color: #0b1f14; }
     .btn-win:hover { background: #27ae60; color: #fff; }
   </style>
 </head>
@@ -1465,6 +1467,15 @@
       <div id="cornerLabels" aria-hidden="true"></div>
       <div id="opponentDiceLayer" aria-hidden="true"></div>
       <div id="tokenAnimLayer" aria-hidden="true"></div>
+      <div id="threeSixesBanner" role="alert" aria-live="assertive">
+        <div class="sixes-row" aria-hidden="true">
+          <span class="six-chip">6</span>
+          <span class="six-chip">6</span>
+          <span class="six-chip">6</span>
+        </div>
+        <div class="three-sixes-title">THREE SIXES!</div>
+        <div class="three-sixes-sub" id="threeSixesSub">Turn skipped!</div>
+      </div>
       <div id="countdownOverlay" aria-live="assertive">
         <div id="countdownLabel">GAME READY!</div>
         <div id="countdownNumber">3</div>
@@ -1481,29 +1492,24 @@
         <button type="button" class="dice-btn" id="rollBtn" aria-label="Roll dice" disabled>
           <span class="dice-stage" id="diceStage">
             <span class="dice-cube" id="diceCube">
-              <!-- Face 1 -->
               <span class="dice-face face-1">
                 <span class="pip red-pip p-c"></span>
               </span>
-              <!-- Face 2 -->
               <span class="dice-face face-2">
                 <span class="pip p-tr"></span>
                 <span class="pip p-bl"></span>
               </span>
-              <!-- Face 3 -->
               <span class="dice-face face-3">
                 <span class="pip p-tr"></span>
                 <span class="pip p-c"></span>
                 <span class="pip p-bl"></span>
               </span>
-              <!-- Face 4 -->
               <span class="dice-face face-4">
                 <span class="pip p-tl"></span>
                 <span class="pip p-tr"></span>
                 <span class="pip p-bl"></span>
                 <span class="pip p-br"></span>
               </span>
-              <!-- Face 5 -->
               <span class="dice-face face-5">
                 <span class="pip p-tl"></span>
                 <span class="pip p-tr"></span>
@@ -1511,7 +1517,6 @@
                 <span class="pip p-bl"></span>
                 <span class="pip p-br"></span>
               </span>
-              <!-- Face 6 -->
               <span class="dice-face face-6">
                 <span class="pip p-tl"></span>
                 <span class="pip p-tr"></span>
@@ -1561,7 +1566,7 @@
     let myMode = 2;
     let myName = '';
     let selectedFee = 50;
-    let instantModeFilter = 'all'; // 'all' | 2 | 4
+    let instantModeFilter = 'all';
     let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
     let currentMatchStarted = false;
     let currentActiveCount = 0;
@@ -1577,7 +1582,6 @@
     let noticeTimer = null;
     let previousTokens = null;
 
-    // Dice animation & per-player roll sync state
     const ROLL_ANIM_MS = 680;
     const LAST_INDEX = 57;
     const DICE_FACE_ROTATIONS = {
@@ -1589,6 +1593,8 @@
       6: 'rotateX(0deg) rotateY(180deg)'
     };
     let lastSeenRollSeq = null;
+    let lastSeenThreeSixesSeq = null;
+    let threeSixesTimer = null;
     let isDiceRolling = false;
     let activeRollingColor = null;
     let myLastRoll = 1;
@@ -1602,7 +1608,6 @@
     let pendingStateUpdate = null;
     let latestAppliedState = null;
 
-    // Token hop animation timing & state
     const HOP_STEP_MS = 145;
     const YARD_EXIT_MS = 230;
     const CAPTURE_RETURN_MS = 340;
@@ -1614,7 +1619,6 @@
     const TURN_DURATION_MS = 15000;
     const ALL_COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 
-    // Maps visual corner positions when the viewer's own box is placed in the bottom-left (bl)
     const CORNER_ORDER = {
       Blue:   { tl: 'Red',    tr: 'Green',  br: 'Yellow', bl: 'Blue' },
       Yellow: { tl: 'Blue',   tr: 'Red',    br: 'Green',  bl: 'Yellow' },
@@ -1666,6 +1670,8 @@
     const cornerLabels = document.getElementById('cornerLabels');
     const opponentDiceLayer = document.getElementById('opponentDiceLayer');
     const tokenAnimLayer = document.getElementById('tokenAnimLayer');
+    const threeSixesBanner = document.getElementById('threeSixesBanner');
+    const threeSixesSub = document.getElementById('threeSixesSub');
     const countdownOverlay = document.getElementById('countdownOverlay');
     const countdownLabel = document.getElementById('countdownLabel');
     const countdownNumber = document.getElementById('countdownNumber');
@@ -1685,14 +1691,13 @@
     const cta2Text = document.getElementById('cta2Text');
     const cta4Text = document.getElementById('cta4Text');
 
-    // Returns logical [r, c] for each visual [vr, vc] cell so myColor always sits in the bottom-left
     function getLogicalFromVisual(vr, vc) {
       switch (myColor) {
-        case 'Red':    return [vc, 14 - vr];      // Rotate 270° clockwise (90° counter-clockwise)
-        case 'Green':  return [14 - vr, 14 - vc]; // Rotate 180°
-        case 'Yellow': return [14 - vc, vr];      // Rotate 90° clockwise
+        case 'Red':    return [vc, 14 - vr];
+        case 'Green':  return [14 - vr, 14 - vc];
+        case 'Yellow': return [14 - vc, vr];
         case 'Blue':
-        default:       return [vr, vc];           // Already bottom-left
+        default:       return [vr, vc];
       }
     }
 
@@ -1723,42 +1728,51 @@
       });
     }
 
+    /* ---------- Three Consecutive Sixes Warning Banner ---------- */
+    function hideThreeSixesBanner() {
+      if (threeSixesTimer) {
+        clearTimeout(threeSixesTimer);
+        threeSixesTimer = null;
+      }
+      threeSixesBanner.classList.remove('show');
+      turnInfo.classList.remove('penalty');
+    }
+
+    function showThreeSixesBanner(color, playerNames) {
+      if (threeSixesTimer) {
+        clearTimeout(threeSixesTimer);
+        threeSixesTimer = null;
+      }
+
+      const isMe = color === myColor;
+      const name = (playerNames && playerNames[color]) || color || 'Player';
+      threeSixesSub.textContent = isMe
+        ? 'You rolled three 6s in a row — turn skipped!'
+        : `${name} (${color}) rolled three 6s — turn skipped!`;
+
+      turnInfo.classList.add('penalty');
+
+      threeSixesBanner.classList.remove('show');
+      void threeSixesBanner.offsetWidth;
+      threeSixesBanner.classList.add('show');
+
+      playThreeSixesBuzzerSound(0.09);
+
+      threeSixesTimer = setTimeout(() => {
+        threeSixesTimer = null;
+        hideThreeSixesBanner();
+      }, 2850);
+    }
+
     /* ---------- Opponent Mini Dice Helpers ---------- */
     function buildDiceFacesMarkup() {
       return `
-        <span class="dice-face face-1">
-          <span class="pip red-pip p-c"></span>
-        </span>
-        <span class="dice-face face-2">
-          <span class="pip p-tr"></span>
-          <span class="pip p-bl"></span>
-        </span>
-        <span class="dice-face face-3">
-          <span class="pip p-tr"></span>
-          <span class="pip p-c"></span>
-          <span class="pip p-bl"></span>
-        </span>
-        <span class="dice-face face-4">
-          <span class="pip p-tl"></span>
-          <span class="pip p-tr"></span>
-          <span class="pip p-bl"></span>
-          <span class="pip p-br"></span>
-        </span>
-        <span class="dice-face face-5">
-          <span class="pip p-tl"></span>
-          <span class="pip p-tr"></span>
-          <span class="pip p-c"></span>
-          <span class="pip p-bl"></span>
-          <span class="pip p-br"></span>
-        </span>
-        <span class="dice-face face-6">
-          <span class="pip p-tl"></span>
-          <span class="pip p-tr"></span>
-          <span class="pip p-ml"></span>
-          <span class="pip p-mr"></span>
-          <span class="pip p-bl"></span>
-          <span class="pip p-br"></span>
-        </span>
+        <span class="dice-face face-1"><span class="pip red-pip p-c"></span></span>
+        <span class="dice-face face-2"><span class="pip p-tr"></span><span class="pip p-bl"></span></span>
+        <span class="dice-face face-3"><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span></span>
+        <span class="dice-face face-4"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>
+        <span class="dice-face face-5"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>
+        <span class="dice-face face-6"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-ml"></span><span class="pip p-mr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>
       `;
     }
 
@@ -1775,13 +1789,10 @@
       const allowedSet = new Set(
         Array.isArray(modeOrColors)
           ? modeOrColors
-          : modeOrColors === 4
-            ? ALL_COLORS
-            : ['Red', 'Yellow']
+          : modeOrColors === 4 ? ALL_COLORS : ['Red', 'Yellow']
       );
       const map = CORNER_ORDER[myColor] || CORNER_ORDER.Blue;
 
-      // Only place mini dice in opponents' boxes (never in 'bl', which is myColor's box)
       ['tl', 'tr', 'br'].forEach((pos) => {
         const color = map[pos];
         if (!color || color === myColor || !allowedSet.has(color)) return;
@@ -1796,9 +1807,7 @@
         const cube = document.createElement('span');
         cube.className = 'opp-dice-cube';
         cube.innerHTML = buildDiceFacesMarkup();
-
-        const startFace = opponentLastRolls[color] || 1;
-        cube.style.transform = DICE_FACE_ROTATIONS[startFace];
+        cube.style.transform = DICE_FACE_ROTATIONS[opponentLastRolls[color] || 1];
 
         stage.appendChild(cube);
         box.appendChild(stage);
@@ -1839,9 +1848,7 @@
     let soundEnabled = true;
 
     try {
-      if (localStorage.getItem('ludoSoundMuted') === '1') {
-        soundEnabled = false;
-      }
+      if (localStorage.getItem('ludoSoundMuted') === '1') soundEnabled = false;
     } catch (e) {}
 
     function syncSoundButtons() {
@@ -1856,12 +1863,8 @@
     function unlockAudio() {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
-      if (!audioCtx) {
-        audioCtx = new AudioCtx();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
+      if (!audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
       return audioCtx;
     }
 
@@ -1871,16 +1874,11 @@
       if (!ctx) return;
 
       const exec = () => {
-        try {
-          fn(ctx);
-        } catch (e) {}
+        try { fn(ctx); } catch (e) {}
       };
 
-      if (ctx.state === 'running') {
-        exec();
-      } else {
-        ctx.resume().then(exec).catch(() => {});
-      }
+      if (ctx.state === 'running') exec();
+      else ctx.resume().then(exec).catch(() => {});
     }
 
     function toggleSound() {
@@ -1897,7 +1895,6 @@
 
     lobbySoundBtn.addEventListener('click', toggleSound);
     gameSoundBtn.addEventListener('click', toggleSound);
-
     document.addEventListener('pointerdown', unlockAudio, { passive: true });
     document.addEventListener('touchstart', unlockAudio, { passive: true });
 
@@ -1973,26 +1970,65 @@
     function playDiceRollSound() {
       runWithAudio((ctx) => {
         const start = ctx.currentTime + 0.01;
-        const hits = [
-          [0.000, 0.24],
-          [0.055, 0.28],
-          [0.115, 0.22],
-          [0.175, 0.26],
-          [0.240, 0.20],
-          [0.315, 0.23],
-          [0.395, 0.17],
-          [0.485, 0.14],
-          [0.585, 0.11]
-        ];
-        hits.forEach(([delay, vol]) => {
-          playDiceClack(ctx, start + delay, vol);
-        });
+        [
+          [0.000, 0.24], [0.055, 0.28], [0.115, 0.22],
+          [0.175, 0.26], [0.240, 0.20], [0.315, 0.23],
+          [0.395, 0.17], [0.485, 0.14], [0.585, 0.11]
+        ].forEach(([delay, vol]) => playDiceClack(ctx, start + delay, vol));
       });
     }
 
     function playDiceLandSound() {
+      runWithAudio((ctx) => playDiceClack(ctx, ctx.currentTime + 0.005, 0.26));
+    }
+
+    function playThreeSixesBuzzerSound(baseDelay = 0.09) {
       runWithAudio((ctx) => {
-        playDiceClack(ctx, ctx.currentTime + 0.005, 0.26);
+        const start = ctx.currentTime + baseDelay;
+        const blasts = [
+          { offset: 0.00, duration: 0.17, f1: 155, f2: 205, drop: 0.96, vol: 0.15 },
+          { offset: 0.23, duration: 0.34, f1: 140, f2: 186, drop: 0.88, vol: 0.17 }
+        ];
+
+        blasts.forEach(({ offset, duration, f1, f2, drop, vol }) => {
+          const t0 = start + offset;
+          const t1 = t0 + duration;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1150, t0);
+          filter.frequency.exponentialRampToValueAtTime(680, t1);
+
+          const masterGain = ctx.createGain();
+          masterGain.gain.setValueAtTime(0.0001, t0);
+          masterGain.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+          masterGain.gain.setValueAtTime(vol, Math.max(t0 + 0.02, t1 - 0.035));
+          masterGain.gain.exponentialRampToValueAtTime(0.0001, t1);
+
+          const osc1 = ctx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(f1, t0);
+          osc1.frequency.exponentialRampToValueAtTime(f1 * drop, t1);
+
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'square';
+          osc2.frequency.setValueAtTime(f2, t0);
+          osc2.frequency.exponentialRampToValueAtTime(f2 * drop, t1);
+
+          const osc2Gain = ctx.createGain();
+          osc2Gain.gain.setValueAtTime(0.65, t0);
+
+          osc1.connect(filter);
+          osc2.connect(osc2Gain);
+          osc2Gain.connect(filter);
+          filter.connect(masterGain);
+          masterGain.connect(ctx.destination);
+
+          osc1.start(t0);
+          osc2.start(t0);
+          osc1.stop(t1 + 0.02);
+          osc2.stop(t1 + 0.02);
+        });
       });
     }
 
@@ -2004,11 +2040,9 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(320, start);
         osc.frequency.exponentialRampToValueAtTime(640, start + 0.075);
-
         gain.gain.setValueAtTime(0.0001, start);
         gain.gain.linearRampToValueAtTime(0.24, start + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
@@ -2022,15 +2056,12 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         const pitch = 430 + Math.min(6, hopIndex) * 32;
-
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(pitch, start);
         osc.frequency.exponentialRampToValueAtTime(pitch * 0.54, start + 0.045);
-
         gain.gain.setValueAtTime(0.0001, start);
         gain.gain.linearRampToValueAtTime(0.20, start + 0.004);
         gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.052);
-
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
@@ -2041,7 +2072,6 @@
     function playCaptureSound(baseDelay = 0) {
       runWithAudio((ctx) => {
         const start = ctx.currentTime + baseDelay;
-
         const thud = ctx.createOscillator();
         const thudGain = ctx.createGain();
         thud.type = 'sawtooth';
@@ -2086,11 +2116,9 @@
         slide.type = 'triangle';
         slide.frequency.setValueAtTime(580, slideStart);
         slide.frequency.exponentialRampToValueAtTime(190, slideStart + 0.24);
-
         slideGain.gain.setValueAtTime(0.0001, slideStart);
         slideGain.gain.linearRampToValueAtTime(0.18, slideStart + 0.015);
         slideGain.gain.exponentialRampToValueAtTime(0.0001, slideStart + 0.25);
-
         slide.connect(slideGain);
         slideGain.connect(ctx.destination);
         slide.start(slideStart);
@@ -2109,15 +2137,11 @@
     function playLowTimerSound(secsLeft, isMyTurn) {
       if (isMyTurn) {
         const freqMap = { 3: 620, 2: 740, 1: 880 };
-        const freq = freqMap[secsLeft] || 740;
-        playTone(freq, 0.09, 0, 0.18, 'square');
-        if (secsLeft === 1) {
-          playTone(988, 0.11, 0.13, 0.20, 'square');
-        }
+        playTone(freqMap[secsLeft] || 740, 0.09, 0, 0.18, 'square');
+        if (secsLeft === 1) playTone(988, 0.11, 0.13, 0.20, 'square');
       } else {
         const freqMap = { 3: 420, 2: 470, 1: 520 };
-        const freq = freqMap[secsLeft] || 470;
-        playTone(freq, 0.07, 0, 0.09, 'triangle');
+        playTone(freqMap[secsLeft] || 470, 0.07, 0, 0.09, 'triangle');
       }
     }
 
@@ -2154,9 +2178,7 @@
       const copy = {};
       if (!tokens) return copy;
       ALL_COLORS.forEach((color) => {
-        if (Array.isArray(tokens[color])) {
-          copy[color] = [...tokens[color]];
-        }
+        if (Array.isArray(tokens[color])) copy[color] = [...tokens[color]];
       });
       return copy;
     }
@@ -2186,7 +2208,6 @@
     function spawnEffectRing(coord, className) {
       const center = getCellCenter(coord[0], coord[1]);
       if (!center) return;
-
       const ring = document.createElement('div');
       ring.className = `effect-ring ${className}`;
       ring.style.left = `${center.x}px`;
@@ -2228,7 +2249,6 @@
           const prevPos = prevList[idx];
           const nextPos = nextList[idx];
           if (prevPos === nextPos) continue;
-
           const key = `${color}-${idx}`;
 
           if (prevPos === -1 && nextPos >= 0) {
@@ -2249,15 +2269,11 @@
                 hopIndex: p
               });
             }
-            const totalDuration = segments.reduce((sum, s) => sum + s.duration, 0);
             movers.push({
-              key,
-              color,
-              idx,
-              prevPos,
+              key, color, idx, prevPos,
               reachedHome: false,
               segments,
-              totalDuration,
+              totalDuration: segments.reduce((sum, s) => sum + s.duration, 0),
               yardSoundPlayed: false,
               lastSoundedSeg: -1,
               finished: false,
@@ -2276,15 +2292,11 @@
                 hopIndex: s
               });
             }
-            const totalDuration = segments.reduce((sum, s) => sum + s.duration, 0);
             movers.push({
-              key,
-              color,
-              idx,
-              prevPos,
+              key, color, idx, prevPos,
               reachedHome: prevPos < LAST_INDEX && nextPos === LAST_INDEX,
               segments,
-              totalDuration,
+              totalDuration: segments.reduce((sum, s) => sum + s.duration, 0),
               yardSoundPlayed: false,
               lastSoundedSeg: -1,
               finished: false,
@@ -2292,10 +2304,7 @@
             });
           } else if (prevPos >= 0 && nextPos === -1) {
             captures.push({
-              key,
-              color,
-              idx,
-              prevPos,
+              key, color, idx, prevPos,
               from: path[prevPos],
               to: YARD_SPOTS[color][idx],
               duration: CAPTURE_RETURN_MS,
@@ -2308,12 +2317,8 @@
       });
 
       if (movers.length === 0) return null;
-
       const impactDelay = Math.max(...movers.map((m) => m.totalDuration));
-      captures.forEach((cap, i) => {
-        cap.launchAt = impactDelay + i * 40;
-      });
-
+      captures.forEach((cap, i) => { cap.launchAt = impactDelay + i * 40; });
       return { movers, captures, impactDelay };
     }
 
@@ -2323,14 +2328,12 @@
       const x = fromCenter.x + (toCenter.x - fromCenter.x) * t;
       const y = fromCenter.y + (toCenter.y - fromCenter.y) * t;
       const arc = Math.sin(Math.PI * progress);
-
       const dist = Math.hypot(toCenter.x - fromCenter.x, toCenter.y - fromCenter.y);
       const hopHeight = opts.capture
         ? Math.min(88, dist * 0.24 + fromCenter.cellSize * 0.6)
         : opts.yardExit
           ? fromCenter.cellSize * 0.85
           : fromCenter.cellSize * 0.48;
-
       const lift = arc * hopHeight;
       const scale = 1 + arc * (opts.yardExit ? 0.34 : opts.capture ? 0.24 : 0.25);
       const shadowY = 2 + lift * 0.65;
@@ -2345,7 +2348,6 @@
 
     function startTokenAnimation(plan, state, startDelayMs = 0) {
       cancelTokenAnimations();
-
       const id = ++animSeq;
       const hiddenKeys = new Set();
       const overridePosMap = new Map();
@@ -2354,11 +2356,8 @@
       plan.captures.forEach((c) => overridePosMap.set(c.key, c.prevPos));
 
       const anim = {
-        id,
-        rafId: null,
-        startTimer: null,
-        hiddenKeys,
-        overridePosMap,
+        id, rafId: null, startTimer: null,
+        hiddenKeys, overridePosMap,
         movers: plan.movers,
         captures: plan.captures,
         impactDelay: plan.impactDelay,
@@ -2387,7 +2386,6 @@
         });
 
         renderTokens(latestAppliedState || state);
-
         const animStart = performance.now();
 
         const step = (now) => {
@@ -2397,7 +2395,6 @@
 
           anim.movers.forEach((mover) => {
             if (mover.finished) return;
-
             let segStart = 0;
             let currentSegIdx = mover.segments.length;
             let localProgress = 1;
@@ -2413,7 +2410,6 @@
             }
 
             const moverDone = elapsed >= mover.totalDuration;
-
             if (!mover.yardSoundPlayed && mover.segments[0].isYardExit) {
               mover.yardSoundPlayed = true;
               playYardExitSound();
@@ -2430,7 +2426,7 @@
                 spawnEffectRing(doneSeg.to, 'home-ring');
                 playReachHomeSound(0);
               } else if (isFinalSeg && anim.captures.length > 0) {
-                // Capture impact sound + shockwave fired once below
+                // Capture sound/ring fires on impact below
               } else if (doneSeg.isYardExit) {
                 spawnEffectRing(doneSeg.to, 'landing-ring');
               } else {
@@ -2439,10 +2435,7 @@
             }
 
             if (moverDone) {
-              if (mover.el) {
-                mover.el.remove();
-                mover.el = null;
-              }
+              if (mover.el) { mover.el.remove(); mover.el = null; }
               hiddenKeys.delete(mover.key);
               mover.finished = true;
               needsStaticRefresh = true;
@@ -2451,9 +2444,7 @@
               const fromCenter = getCellCenter(seg.from[0], seg.from[1]);
               const toCenter = getCellCenter(seg.to[0], seg.to[1]);
               if (mover.el && fromCenter && toCenter) {
-                positionFlyingToken(mover.el, fromCenter, toCenter, localProgress, {
-                  yardExit: seg.isYardExit
-                });
+                positionFlyingToken(mover.el, fromCenter, toCenter, localProgress, { yardExit: seg.isYardExit });
               }
             }
           });
@@ -2485,12 +2476,8 @@
               if (cap.finished) return;
               const capElapsed = elapsed - cap.launchAt;
               if (capElapsed < 0) return;
-
               if (capElapsed >= cap.duration) {
-                if (cap.el) {
-                  cap.el.remove();
-                  cap.el = null;
-                }
+                if (cap.el) { cap.el.remove(); cap.el = null; }
                 hiddenKeys.delete(cap.key);
                 cap.finished = true;
                 needsStaticRefresh = true;
@@ -2498,23 +2485,15 @@
                 const fromCenter = getCellCenter(cap.from[0], cap.from[1]);
                 const toCenter = getCellCenter(cap.to[0], cap.to[1]);
                 if (cap.el && fromCenter && toCenter) {
-                  positionFlyingToken(elSafe(cap), fromCenter, toCenter, capElapsed / cap.duration, {
-                    capture: true,
-                    ease: 'out'
-                  });
+                  positionFlyingToken(cap.el, fromCenter, toCenter, capElapsed / cap.duration, { capture: true, ease: 'out' });
                 }
               }
             });
           }
 
-          if (needsStaticRefresh && latestAppliedState) {
-            renderTokens(latestAppliedState);
-          }
+          if (needsStaticRefresh && latestAppliedState) renderTokens(latestAppliedState);
 
-          const allDone =
-            anim.movers.every((m) => m.finished) &&
-            anim.captures.every((c) => c.finished);
-
+          const allDone = anim.movers.every((m) => m.finished) && anim.captures.every((c) => c.finished);
           if (allDone) {
             activeAnim = null;
             if (latestAppliedState) renderTokens(latestAppliedState);
@@ -2532,10 +2511,6 @@
       } else {
         launch();
       }
-    }
-
-    function elSafe(item) {
-      return item.el;
     }
 
     /* ---------- Per-Player 3D Dice Animation Controller ---------- */
@@ -2560,18 +2535,9 @@
     }
 
     function clearDiceAnimTimers() {
-      if (rollFinishTimer) {
-        clearTimeout(rollFinishTimer);
-        rollFinishTimer = null;
-      }
-      if (rollFallbackTimer) {
-        clearTimeout(rollFallbackTimer);
-        rollFallbackTimer = null;
-      }
-      if (landedPopTimer) {
-        clearTimeout(landedPopTimer);
-        landedPopTimer = null;
-      }
+      if (rollFinishTimer) { clearTimeout(rollFinishTimer); rollFinishTimer = null; }
+      if (rollFallbackTimer) { clearTimeout(rollFallbackTimer); rollFallbackTimer = null; }
+      if (landedPopTimer) { clearTimeout(landedPopTimer); landedPopTimer = null; }
       landedPopStage = null;
       isDiceRolling = false;
       activeRollingColor = null;
@@ -2594,15 +2560,12 @@
       if (!color) return;
       opponentLastRolls[color] = safeFace;
       const entry = opponentDiceEls[color];
-      if (entry) {
-        entry.cube.style.transform = rot;
-      }
+      if (entry) entry.cube.style.transform = rot;
     }
 
     function triggerDiceLandedPop(color) {
       const target = getDiceTarget(color);
       if (!target) return;
-
       if (landedPopStage && landedPopStage !== target.stage) {
         landedPopStage.classList.remove('landed');
       }
@@ -2623,18 +2586,9 @@
       const targetColor = color || myColor;
       const target = getDiceTarget(targetColor);
 
-      if (rollFinishTimer) {
-        clearTimeout(rollFinishTimer);
-        rollFinishTimer = null;
-      }
-      if (rollFallbackTimer) {
-        clearTimeout(rollFallbackTimer);
-        rollFallbackTimer = null;
-      }
-
-      if (activeRollingColor && activeRollingColor !== targetColor) {
-        stopDiceSpinClasses();
-      }
+      if (rollFinishTimer) { clearTimeout(rollFinishTimer); rollFinishTimer = null; }
+      if (rollFallbackTimer) { clearTimeout(rollFallbackTimer); rollFallbackTimer = null; }
+      if (activeRollingColor && activeRollingColor !== targetColor) stopDiceSpinClasses();
 
       isDiceRolling = true;
       activeRollingColor = targetColor;
@@ -2657,18 +2611,13 @@
         diceHint.className = 'dice-hint rolling';
       } else {
         const oppName =
-          (latestAppliedState &&
-            latestAppliedState.playerNames &&
-            latestAppliedState.playerNames[targetColor]) ||
+          (latestAppliedState && latestAppliedState.playerNames && latestAppliedState.playerNames[targetColor]) ||
           targetColor;
         diceHint.textContent = `${oppName} rolling...`;
         diceHint.className = 'dice-hint';
       }
 
-      if (latestAppliedState) {
-        updateOpponentDiceUI(latestAppliedState);
-      }
-
+      if (latestAppliedState) updateOpponentDiceUI(latestAppliedState);
       playDiceRollSound();
 
       rollFallbackTimer = setTimeout(() => {
@@ -2683,14 +2632,8 @@
     }
 
     function finishDiceRoll() {
-      if (rollFinishTimer) {
-        clearTimeout(rollFinishTimer);
-        rollFinishTimer = null;
-      }
-      if (rollFallbackTimer) {
-        clearTimeout(rollFallbackTimer);
-        rollFallbackTimer = null;
-      }
+      if (rollFinishTimer) { clearTimeout(rollFinishTimer); rollFinishTimer = null; }
+      if (rollFallbackTimer) { clearTimeout(rollFallbackTimer); rollFallbackTimer = null; }
 
       const nextState = pendingStateUpdate;
       const finishedColor = activeRollingColor;
@@ -2699,15 +2642,10 @@
       activeRollingColor = null;
 
       stopDiceSpinClasses();
-
       playDiceLandSound();
-      if (nextState) {
-        applyStateUpdate(nextState, true);
-      }
+      if (nextState) applyStateUpdate(nextState, true);
       const popColor = (nextState && nextState.lastRolledBy) || finishedColor;
-      if (popColor) {
-        triggerDiceLandedPop(popColor);
-      }
+      if (popColor) triggerDiceLandedPop(popColor);
     }
 
     /* ---------- Quit & Result Modals ---------- */
@@ -2723,9 +2661,7 @@
       quitModal.classList.add('show');
     }
 
-    function closeQuitModal() {
-      quitModal.classList.remove('show');
-    }
+    function closeQuitModal() { quitModal.classList.remove('show'); }
 
     function exitToLobby() {
       inRoom = false;
@@ -2741,6 +2677,7 @@
       lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      lastSeenThreeSixesSeq = null;
       myLastRoll = 1;
       previousTokens = null;
       latestAppliedState = null;
@@ -2748,6 +2685,7 @@
       clearOpponentDice();
       cancelTokenAnimations();
       clearDiceAnimTimers();
+      hideThreeSixesBanner();
       closeQuitModal();
       hideCountdownOverlay();
       updateTimerUI();
@@ -2757,10 +2695,7 @@
 
     function showResultModal(data) {
       exitToLobby();
-
-      if (typeof data.newBalance === 'number') {
-        updateBalanceUI(data.newBalance, 'KES');
-      }
+      if (typeof data.newBalance === 'number') updateBalanceUI(data.newBalance, 'KES');
 
       const isWin = data.result === 'win';
       const formattedWin = Number(data.winAmount || 0).toLocaleString();
@@ -2771,11 +2706,9 @@
 
       if (isWin) {
         resultModalTitle.textContent = 'You Won!';
-        if (data.reason === 'forfeit') {
-          resultModalText.textContent = `${data.quitterName || 'Your opponent'} quit the match. You are the winner!`;
-        } else {
-          resultModalText.textContent = 'All four of your tokens reached home!';
-        }
+        resultModalText.textContent = data.reason === 'forfeit'
+          ? `${data.quitterName || 'Your opponent'} quit the match. You are the winner!`
+          : 'All four of your tokens reached home!';
         resultModalPrize.textContent = `+ KES ${formattedWin} added to your balance`;
         resultModalPrize.style.display = 'inline-block';
       } else {
@@ -2794,25 +2727,11 @@
       playResultSound(isWin);
     }
 
-    quitBtn.addEventListener('click', () => {
-      unlockAudio();
-      openQuitModal();
-    });
-
+    quitBtn.addEventListener('click', () => { unlockAudio(); openQuitModal(); });
     cancelQuitBtn.addEventListener('click', closeQuitModal);
-    quitModal.addEventListener('click', (e) => {
-      if (e.target === quitModal) closeQuitModal();
-    });
-
-    confirmQuitBtn.addEventListener('click', () => {
-      closeQuitModal();
-      socket.emit('quitGame');
-    });
-
-    resultOkBtn.addEventListener('click', () => {
-      resultModal.classList.remove('show');
-    });
-
+    quitModal.addEventListener('click', (e) => { if (e.target === quitModal) closeQuitModal(); });
+    confirmQuitBtn.addEventListener('click', () => { closeQuitModal(); socket.emit('quitGame'); });
+    resultOkBtn.addEventListener('click', () => { resultModal.classList.remove('show'); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (quitModal.classList.contains('show')) closeQuitModal();
@@ -2827,10 +2746,7 @@
     }
 
     function hideCountdownOverlay() {
-      if (goFlashTimeout) {
-        clearTimeout(goFlashTimeout);
-        goFlashTimeout = null;
-      }
+      if (goFlashTimeout) { clearTimeout(goFlashTimeout); goFlashTimeout = null; }
       countdownOverlay.classList.remove('show', 'go-flash');
       countdownNumber.classList.remove('go', 'pop');
     }
@@ -2840,6 +2756,7 @@
       lastGoSeq = seq;
       currentCountdownDeadline = null;
       currentMatchStarted = true;
+      hideThreeSixesBanner();
 
       if (goFlashTimeout) clearTimeout(goFlashTimeout);
       countdownOverlay.classList.add('show', 'go-flash');
@@ -2867,21 +2784,14 @@
       }
 
       const nowServer = Date.now() + serverClockOffset;
-      const msLeft = currentCountdownDeadline - nowServer;
-      const secsLeft = Math.ceil(msLeft / 1000);
+      const secsLeft = Math.ceil((currentCountdownDeadline - nowServer) / 1000);
+      if (secsLeft <= 0) return;
 
-      if (secsLeft <= 0) {
-        return;
-      }
-
+      hideThreeSixesBanner();
       const displayNum = Math.min(3, secsLeft);
       const tickKey = `${currentStartSeq}-${displayNum}`;
 
-      if (goFlashTimeout) {
-        clearTimeout(goFlashTimeout);
-        goFlashTimeout = null;
-      }
-
+      if (goFlashTimeout) { clearTimeout(goFlashTimeout); goFlashTimeout = null; }
       countdownOverlay.classList.add('show');
       countdownOverlay.classList.remove('go-flash');
       countdownLabel.textContent = 'GAME READY!';
@@ -2915,38 +2825,20 @@
 
     tabHome.addEventListener('click', () => switchTab('home'));
     tabInstant.addEventListener('click', () => openInstantMatches('all'));
+    filterAllBtn.addEventListener('click', () => { instantModeFilter = 'all'; renderInstantView(); });
+    filter2Btn.addEventListener('click', () => { instantModeFilter = 2; renderInstantView(); });
+    filter4Btn.addEventListener('click', () => { instantModeFilter = 4; renderInstantView(); });
 
-    filterAllBtn.addEventListener('click', () => {
-      instantModeFilter = 'all';
-      renderInstantView();
-    });
-    filter2Btn.addEventListener('click', () => {
-      instantModeFilter = 2;
-      renderInstantView();
-    });
-    filter4Btn.addEventListener('click', () => {
-      instantModeFilter = 4;
-      renderInstantView();
-    });
+    playerNameInput.addEventListener('input', () => { instantPlayerNameInput.value = playerNameInput.value; });
+    instantPlayerNameInput.addEventListener('input', () => { playerNameInput.value = instantPlayerNameInput.value; });
 
-    playerNameInput.addEventListener('input', () => {
-      instantPlayerNameInput.value = playerNameInput.value;
-    });
-    instantPlayerNameInput.addEventListener('input', () => {
-      playerNameInput.value = instantPlayerNameInput.value;
-    });
-
-    function getEnteredName() {
-      return playerNameInput.value.trim() || 'Player';
-    }
+    function getEnteredName() { return playerNameInput.value.trim() || 'Player'; }
 
     function showNotice(text) {
       instantNotice.textContent = text;
       instantNotice.style.display = 'block';
       if (noticeTimer) clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => {
-        instantNotice.style.display = 'none';
-      }, 3500);
+      noticeTimer = setTimeout(() => { instantNotice.style.display = 'none'; }, 3500);
     }
 
     function formatMoney(amount, currency = 'KES') {
@@ -3029,16 +2921,13 @@
         match.waitingPlayers.forEach((p) => {
           const chip = document.createElement('span');
           chip.className = 'player-chip';
-
           const dot = document.createElement('span');
           const safeColor = ['red', 'green', 'yellow', 'blue'].includes(p.color.toLowerCase())
             ? p.color.toLowerCase()
             : 'red';
           dot.className = `seat-dot dot-${safeColor}`;
-
           const nameText = document.createElement('span');
           nameText.textContent = p.name;
-
           chip.appendChild(dot);
           chip.appendChild(nameText);
           playersRow.appendChild(chip);
@@ -3061,30 +2950,25 @@
 
         const winText = document.createElement('span');
         winText.textContent = `Win KES ${match.winAmount.toLocaleString()}`;
-
         const roomText = document.createElement('span');
         roomText.textContent = match.roomId;
 
         metaRow.appendChild(winText);
         metaRow.appendChild(roomText);
-
         info.appendChild(playersRow);
         info.appendChild(metaRow);
 
         const stakeBtn = document.createElement('div');
         stakeBtn.className = 'stake-btn';
-
         const amountEl = document.createElement('span');
         amountEl.className = 'stake-amount';
         amountEl.textContent = `KES ${match.fee.toLocaleString()}`;
-
         const actionEl = document.createElement('span');
         actionEl.className = 'stake-action';
         actionEl.textContent = 'Play Now';
 
         stakeBtn.appendChild(amountEl);
         stakeBtn.appendChild(actionEl);
-
         card.appendChild(info);
         card.appendChild(stakeBtn);
         container.appendChild(card);
@@ -3113,7 +2997,6 @@
 
       matchGroup2.classList.toggle('hidden', !show2);
       matchGroup4.classList.toggle('hidden', !show4);
-
       host2Btn.classList.toggle('hidden', !show2);
       host4Btn.classList.toggle('hidden', !show4);
       hostBtnRow.classList.toggle('single', instantModeFilter !== 'all');
@@ -3146,25 +3029,10 @@
     ];
 
     const PATHS = {
-      Red: [
-        ...mainPath.slice(0, 51),
-        [7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]
-      ],
-      Green: [
-        ...mainPath.slice(13),
-        ...mainPath.slice(0, 12),
-        [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]
-      ],
-      Yellow: [
-        ...mainPath.slice(26),
-        ...mainPath.slice(0, 25),
-        [7,13],[7,12],[7,11],[7,10],[7,9],[7,8],[7,7]
-      ],
-      Blue: [
-        ...mainPath.slice(39),
-        ...mainPath.slice(0, 38),
-        [13,7],[12,7],[11,7],[10,7],[9,7],[8,7],[7,7]
-      ]
+      Red:    [...mainPath.slice(0, 51), [7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]],
+      Green:  [...mainPath.slice(13), ...mainPath.slice(0, 12), [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]],
+      Yellow: [...mainPath.slice(26), ...mainPath.slice(0, 25), [7,13],[7,12],[7,11],[7,10],[7,9],[7,8],[7,7]],
+      Blue:   [...mainPath.slice(39), ...mainPath.slice(0, 38), [13,7],[12,7],[11,7],[10,7],[9,7],[8,7],[7,7]]
     };
 
     const YARD_SPOTS = {
@@ -3282,35 +3150,21 @@
             if (r >= 10 && r <= 13 && c >= 10 && c <= 13) cell.classList.add('white');
           } else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
             cell.classList.add('center');
-            if (r === 7 && c === 7) {
-              cell.innerHTML = '<span class="star-mark">★</span>';
-            }
-          } else if (r === 7 && c >= 1 && c <= 5) {
-            cell.classList.add('red');
-          } else if (c === 7 && r >= 1 && r <= 5) {
-            cell.classList.add('green');
-          } else if (c === 7 && r >= 9 && r <= 13) {
-            cell.classList.add('blue');
-          } else if (r === 7 && c >= 9 && c <= 13) {
-            cell.classList.add('yellow');
-          } else if (key === '6-1') {
-            cell.classList.add('red');
-          } else if (key === '1-8') {
-            cell.classList.add('green');
-          } else if (key === '13-6') {
-            cell.classList.add('blue');
-          } else if (key === '8-13') {
-            cell.classList.add('yellow');
-          } else if (graySafe.has(key)) {
-            cell.classList.add('safe');
-          } else {
-            cell.classList.add('white');
-          }
+            if (r === 7 && c === 7) cell.innerHTML = '<span class="star-mark">★</span>';
+          } else if (r === 7 && c >= 1 && c <= 5) cell.classList.add('red');
+          else if (c === 7 && r >= 1 && r <= 5) cell.classList.add('green');
+          else if (c === 7 && r >= 9 && r <= 13) cell.classList.add('blue');
+          else if (r === 7 && c >= 9 && c <= 13) cell.classList.add('yellow');
+          else if (key === '6-1') cell.classList.add('red');
+          else if (key === '1-8') cell.classList.add('green');
+          else if (key === '13-6') cell.classList.add('blue');
+          else if (key === '8-13') cell.classList.add('yellow');
+          else if (graySafe.has(key)) cell.classList.add('safe');
+          else cell.classList.add('white');
 
           if (startSafe.has(key) || graySafe.has(key)) {
             cell.innerHTML = '<span class="star-mark">☆</span>';
           }
-
           board.appendChild(cell);
         }
       }
@@ -3352,11 +3206,8 @@
 
           if (isMovable) {
             token.classList.add('movable');
-            token.addEventListener('click', () => {
-              socket.emit('moveToken', idx);
-            });
+            token.addEventListener('click', () => socket.emit('moveToken', idx));
           }
-
           cell.appendChild(token);
         });
       });
@@ -3372,13 +3223,9 @@
       latestAppliedState = state;
       if (!inRoom || state.roomId !== myRoomId) return;
       if (!document.getElementById('cell-0-0')) drawBoard();
-      if (Object.keys(opponentDiceEls).length === 0) {
-        buildOpponentDice(state.colors || myMode);
-      }
+      if (Object.keys(opponentDiceEls).length === 0) buildOpponentDice(state.colors || myMode);
 
-      if (state.serverTime) {
-        serverClockOffset = state.serverTime - Date.now();
-      }
+      if (state.serverTime) serverClockOffset = state.serverTime - Date.now();
 
       const prevTokens = previousTokens;
       previousTokens = cloneTokens(state.tokens);
@@ -3397,18 +3244,12 @@
         cancelTokenAnimations();
       } else if (prevTokens && state.started) {
         const plan = buildTokenAnimationPlan(prevTokens, state.tokens, state.colors || ALL_COLORS);
-        if (plan) {
-          startTokenAnimation(plan, state, afterDiceLand ? POST_DICE_DELAY_MS : 0);
-        }
+        if (plan) startTokenAnimation(plan, state, afterDiceLand ? POST_DICE_DELAY_MS : 0);
       }
 
-      if (currentCountdownDeadline) {
-        updateCountdownUI();
-      } else if (wasCountingDown && state.started && currentStartSeq > 0) {
-        showGoFlash(currentStartSeq);
-      } else if (!goFlashTimeout) {
-        hideCountdownOverlay();
-      }
+      if (currentCountdownDeadline) updateCountdownUI();
+      else if (wasCountingDown && state.started && currentStartSeq > 0) showGoFlash(currentStartSeq);
+      else if (!goFlashTimeout) hideCountdownOverlay();
 
       updateTimerUI();
       renderTokens(state);
@@ -3417,14 +3258,21 @@
 
       const rollNum = Number(state.lastRoll);
       if (rollNum >= 1 && rollNum <= 6) {
-        const rollerColor = state.lastRolledBy || state.currentTurn;
-        setDiceFaceForColor(rollerColor, rollNum);
+        setDiceFaceForColor(state.lastRolledBy || state.currentTurn, rollNum);
       }
       updateOpponentDiceUI(state);
 
-      if (!currentCountdownDeadline) {
-        turnInfo.textContent = state.message;
+      const incomingThreeSixesSeq = Number(state.threeSixesSeq || 0);
+      if (lastSeenThreeSixesSeq === null) {
+        lastSeenThreeSixesSeq = incomingThreeSixesSeq;
+      } else if (incomingThreeSixesSeq > lastSeenThreeSixesSeq) {
+        lastSeenThreeSixesSeq = incomingThreeSixesSeq;
+        if (state.started && !state.gameOver && !state.countdownDeadline) {
+          showThreeSixesBanner(state.threeSixesBy, state.playerNames);
+        }
       }
+
+      if (!currentCountdownDeadline) turnInfo.textContent = state.message;
 
       const canRoll =
         !state.gameOver &&
@@ -3459,10 +3307,9 @@
         diceHint.className = 'dice-hint';
       } else if (state.currentTurn && state.currentTurn !== myColor) {
         const oppName = (state.playerNames && state.playerNames[state.currentTurn]) || state.currentTurn;
-        diceHint.textContent =
-          state.pendingRoll !== null
-            ? `${oppName} rolled ${state.lastRoll}`
-            : `${oppName}'s turn`;
+        diceHint.textContent = state.pendingRoll !== null
+          ? `${oppName} rolled ${state.lastRoll}`
+          : `${oppName}'s turn`;
         diceHint.className = 'dice-hint';
       } else {
         diceHint.textContent = 'Wait...';
@@ -3475,19 +3322,14 @@
     });
 
     socket.on('lobbyStats', ({ totalOnline, twoPlayerOnline, fourPlayerOnline }) => {
-      const total = typeof totalOnline === 'number'
-        ? totalOnline
-        : twoPlayerOnline + fourPlayerOnline;
+      const total = typeof totalOnline === 'number' ? totalOnline : twoPlayerOnline + fourPlayerOnline;
       totalOnlinePill.textContent = `${total} online`;
       live2Badge.textContent = `${twoPlayerOnline} playing`;
       live4Badge.textContent = `${fourPlayerOnline} playing`;
     });
 
     socket.on('openMatches', ({ twoPlayer, fourPlayer }) => {
-      latestOpenMatches = {
-        twoPlayer: twoPlayer || [],
-        fourPlayer: fourPlayer || []
-      };
+      latestOpenMatches = { twoPlayer: twoPlayer || [], fourPlayer: fourPlayer || [] };
       renderInstantView();
     });
 
@@ -3512,12 +3354,14 @@
       lastTimerWarnKey = null;
       lastGoSeq = 0;
       lastSeenRollSeq = null;
+      lastSeenThreeSixesSeq = null;
       myLastRoll = 1;
       previousTokens = null;
       latestAppliedState = null;
       clearOpponentDice();
       cancelTokenAnimations();
       clearDiceAnimTimers();
+      hideThreeSixesBanner();
       setDiceFaceForColor(myColor, 1);
       diceHint.textContent = 'Wait...';
       diceHint.className = 'dice-hint';
@@ -3541,13 +3385,8 @@
       showGoFlash(startSeq);
     });
 
-    socket.on('leftRoom', () => {
-      exitToLobby();
-    });
-
-    socket.on('matchEnded', (data) => {
-      showResultModal(data);
-    });
+    socket.on('leftRoom', () => { exitToLobby(); });
+    socket.on('matchEnded', (data) => { showResultModal(data); });
 
     socket.on('stateUpdate', (state) => {
       if (!inRoom || state.roomId !== myRoomId) return;
@@ -3556,6 +3395,7 @@
 
       if (lastSeenRollSeq === null) {
         lastSeenRollSeq = incomingSeq;
+        lastSeenThreeSixesSeq = Number(state.threeSixesSeq || 0);
         applyStateUpdate(state, false);
         return;
       }
