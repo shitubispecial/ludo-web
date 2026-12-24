@@ -1,865 +1,797 @@
+const path = require('path');
 const express = require('express');
 const http = require('http');
-const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
+
+const PORT = process.env.PORT || 3000;
+const TURN_DURATION_MS = 15000;
+const COUNTDOWN_MS = 3000;
+const AUTO_MOVE_AFTER_AUTO_ROLL_MS = 1100;
+const LAST_INDEX = 57;
 
 const ALL_COLORS = ['Red', 'Green', 'Yellow', 'Blue'];
 const MODE_COLORS = {
-  2: ['Red', 'Yellow'], // Opposite corners for fair 1v1
+  2: ['Red', 'Yellow'],
   4: ['Red', 'Green', 'Yellow', 'Blue']
 };
-const OFFSETS = { Red: 0, Green: 13, Yellow: 26, Blue: 39 };
-const ALLOWED_FEES = new Set([10, 20, 40, 50, 80, 250, 500, 1000]);
-const DEFAULT_BALANCE = 0; // Placeholder (KES) — will be loaded from Odoo later
-const LAST_INDEX = 57; // 0..50 shared track, 51..56 home lane, 57 center star
-const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
-const TURN_DURATION_MS = 15000; // 15 seconds
-const COUNTDOWN_DURATION_MS = 3000; // 3-second pre-match countdown
-const MAX_CONSECUTIVE_SIXES = 3;
+const ALLOWED_FEES = [10, 20, 40, 50, 80, 250, 500, 1000];
+const PAYOUT_MULTIPLIER = 0.9; // 10% platform fee
 
-const rooms = new Map();          // roomId -> room object
-const socketMeta = new Map();     // socketId -> { roomId, color, name }
-const socketBalances = new Map(); // socketId -> session balance (KES) until Odoo is connected
+const mainPath = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],
+  [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+  [0,7],[0,8],
+  [1,8],[2,8],[3,8],[4,8],[5,8],
+  [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+  [7,14],[8,14],
+  [8,13],[8,12],[8,11],[8,10],[8,9],
+  [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+  [14,7],[14,6],
+  [13,6],[12,6],[11,6],[10,6],[9,6],
+  [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+  [7,0],[6,0]
+];
+
+const PATHS = {
+  Red: [
+    ...mainPath.slice(0, 51),
+    [7,1],[7,2],[7,3],[7,4],[7,5],[7,6],[7,7]
+  ],
+  Green: [
+    ...mainPath.slice(13),
+    ...mainPath.slice(0, 12),
+    [1,7],[2,7],[3,7],[4,7],[5,7],[6,7],[7,7]
+  ],
+  Yellow: [
+    ...mainPath.slice(26),
+    ...mainPath.slice(0, 25),
+    [7,13],[7,12],[7,11],[7,10],[7,9],[7,8],[7,7]
+  ],
+  Blue: [
+    ...mainPath.slice(39),
+    ...mainPath.slice(0, 38),
+    [13,7],[12,7],[11,7],[10,7],[9,7],[8,7],[7,7]
+  ]
+};
+
+const SAFE_SQUARES = new Set([
+  '6-1', '1-8', '8-13', '13-6', // Start squares
+  '2-6', '6-12', '12-8', '8-2'  // Gray star safe squares
+]);
+
+const rooms = new Map();          // roomId -> room
+const socketToRoom = new Map();   // socket.id -> roomId
+const socketBalances = new Map(); // socket.id -> session balance (KES)
+let roomCounter = 100;
+
+function sanitizeName(raw) {
+  const cleaned = String(raw || '').trim().slice(0, 18);
+  return cleaned || 'Player';
+}
 
 function getBalance(socketId) {
-  return socketBalances.has(socketId) ? socketBalances.get(socketId) : DEFAULT_BALANCE;
+  return socketBalances.get(socketId) || 0;
 }
 
-function getWinAmount(room) {
-  return Math.round(room.fee * room.mode * 0.9);
+function emitBalance(socketId) {
+  io.to(socketId).emit('balanceUpdate', {
+    balance: getBalance(socketId),
+    currency: 'KES'
+  });
 }
 
-function createEmptyTokens() {
-  return {
-    Red: [-1, -1, -1, -1],
-    Green: [-1, -1, -1, -1],
-    Yellow: [-1, -1, -1, -1],
-    Blue: [-1, -1, -1, -1]
-  };
-}
-
-function sendBalance(socket, balance = getBalance(socket.id)) {
-  socket.emit('balanceUpdate', { balance, currency: 'KES' });
-}
-
-function creditBalance(socketId, amount) {
-  const nextBalance = getBalance(socketId) + amount;
-  socketBalances.set(socketId, nextBalance);
-  const target = io.sockets.sockets.get(socketId);
-  if (target) {
-    sendBalance(target, nextBalance);
+function getTotalOnlineCount() {
+  if (io.sockets && io.sockets.sockets instanceof Map) {
+    return io.sockets.sockets.size;
   }
-  return nextBalance;
-}
-
-function getLobbyStats() {
-  let twoPlayerOnline = 0;
-  let fourPlayerOnline = 0;
-  rooms.forEach((room) => {
-    const count = Object.keys(room.players).length;
-    if (room.mode === 2) twoPlayerOnline += count;
-    if (room.mode === 4) fourPlayerOnline += count;
-  });
-  return { twoPlayerOnline, fourPlayerOnline };
-}
-
-function getOpenMatches() {
-  const twoPlayer = [];
-  const fourPlayer = [];
-
-  rooms.forEach((room) => {
-    const playerList = Object.values(room.players);
-    const count = playerList.length;
-    if (room.gameOver || room.started || room.countdownDeadline !== null || count === 0 || count >= room.mode) {
-      return;
-    }
-
-    const entry = {
-      roomId: room.id,
-      mode: room.mode,
-      fee: room.fee,
-      winAmount: getWinAmount(room),
-      playersCount: count,
-      maxPlayers: room.mode,
-      spotsLeft: room.mode - count,
-      waitingPlayers: playerList.map((p) => ({ name: p.name, color: p.color })),
-      inProgress: false
-    };
-
-    if (room.mode === 2) twoPlayer.push(entry);
-    if (room.mode === 4) fourPlayer.push(entry);
-  });
-
-  // Put matches closest to full first, then lowest fee
-  const sorter = (a, b) => a.spotsLeft - b.spotsLeft || a.fee - b.fee;
-  twoPlayer.sort(sorter);
-  fourPlayer.sort(sorter);
-
-  return { twoPlayer, fourPlayer };
-}
-
-function broadcastLobbyStats() {
-  io.emit('lobbyStats', getLobbyStats());
-  io.emit('openMatches', getOpenMatches());
+  return io.engine && typeof io.engine.clientsCount === 'number'
+    ? io.engine.clientsCount
+    : 0;
 }
 
 function getActiveColors(room) {
-  const taken = new Set(Object.values(room.players).map((p) => p.color));
-  return room.colors.filter((c) => taken.has(c));
+  return room.colors.filter((color) => Boolean(room.seats[color]));
 }
 
-function getPlayerNames(room) {
-  const names = {};
-  Object.values(room.players).forEach((p) => {
-    names[p.color] = p.name;
-  });
-  return names;
+function getSocketColor(room, socketId) {
+  return room.colors.find((color) => room.seats[color] === socketId) || null;
 }
 
-function nextActiveColor(room, fromColor) {
-  const active = new Set(Object.values(room.players).map((p) => p.color));
-  const startIdx = room.colors.indexOf(fromColor);
-  for (let i = 1; i <= room.colors.length; i++) {
-    const candidate = room.colors[(startIdx + i) % room.colors.length];
-    if (active.has(candidate)) return candidate;
+function getPlayerLabel(room, color) {
+  return room.playerNames[color] || color;
+}
+
+function coordKey(coord) {
+  return `${coord[0]}-${coord[1]}`;
+}
+
+function getMovableIndices(room, color, roll) {
+  const list = room.tokens[color] || [];
+  const movable = [];
+  for (let i = 0; i < list.length; i++) {
+    const pos = list[i];
+    if (pos === -1) {
+      if (roll === 6) movable.push(i);
+    } else if (pos >= 0 && pos < LAST_INDEX) {
+      if (pos + roll <= LAST_INDEX) movable.push(i);
+    }
   }
-  return fromColor;
+  return movable;
 }
 
-function serializeRoom(room) {
-  return {
-    roomId: room.id,
-    mode: room.mode,
-    fee: room.fee,
-    colors: room.colors,
-    tokens: room.tokens,
-    currentTurn: room.currentTurn,
-    lastRoll: room.lastRoll,
-    rollSeq: room.rollSeq,
-    lastRolledBy: room.lastRolledBy,
-    pendingRoll: room.pendingRoll,
-    consecutiveSixes: room.consecutiveSixes,
-    movableIndices: room.movableIndices,
-    activeColors: getActiveColors(room),
-    playerNames: getPlayerNames(room),
-    started: room.started,
-    startSeq: room.startSeq,
-    countdownDeadline: room.countdownDeadline,
-    turnDeadline: room.turnDeadline,
-    serverTime: Date.now(),
-    gameOver: room.gameOver,
-    message: room.message
-  };
-}
-
-function broadcastRoom(room) {
-  io.to(room.id).emit('stateUpdate', serializeRoom(room));
-}
-
-function clearTurnTimer(room) {
+function clearTurnTimers(room) {
   if (room.turnTimer) {
     clearTimeout(room.turnTimer);
     room.turnTimer = null;
   }
+  if (room.autoMoveTimer) {
+    clearTimeout(room.autoMoveTimer);
+    room.autoMoveTimer = null;
+  }
   room.turnDeadline = null;
 }
 
-function clearStartCountdown(room) {
+function clearAllRoomTimers(room) {
   if (room.countdownTimer) {
     clearTimeout(room.countdownTimer);
     room.countdownTimer = null;
   }
-  room.countdownDeadline = null;
+  clearTurnTimers(room);
 }
 
-function finishRoomWithWinner(room, winnerSocketId, winnerName, winnerColor, losers, reason) {
-  clearTurnTimer(room);
-  clearStartCountdown(room);
+function broadcastLobbyStats() {
+  let twoPlayerOnline = 0;
+  let fourPlayerOnline = 0;
 
-  room.gameOver = true;
-  room.started = false;
-  room.pendingRoll = null;
-  room.movableIndices = [];
-  room.consecutiveSixes = 0;
+  for (const room of rooms.values()) {
+    if (room.gameOver) continue;
+    const count = getActiveColors(room).length;
+    if (room.mode === 2) twoPlayerOnline += count;
+    else if (room.mode === 4) fourPlayerOnline += count;
+  }
 
-  const winAmount = getWinAmount(room);
-  const winnerBalance = creditBalance(winnerSocketId, winAmount);
-  const primaryLoser = losers[0] || null;
+  io.emit('lobbyStats', {
+    totalOnline: getTotalOnlineCount(),
+    twoPlayerOnline,
+    fourPlayerOnline
+  });
+}
 
-  const winnerSocket = io.sockets.sockets.get(winnerSocketId);
-  if (winnerSocket) {
-    winnerSocket.emit('matchEnded', {
-      result: 'win',
-      reason,
-      roomId: room.id,
+function buildOpenMatchesPayload() {
+  const twoPlayer = [];
+  const fourPlayer = [];
+
+  for (const room of rooms.values()) {
+    const active = getActiveColors(room);
+    if (room.started || room.countdownDeadline || room.gameOver) continue;
+    if (active.length === 0 || active.length >= room.maxPlayers) continue;
+
+    const item = {
+      roomId: room.roomId,
       mode: room.mode,
       fee: room.fee,
-      winAmount,
-      winnerName,
-      winnerColor,
-      quitterName: reason === 'forfeit' && primaryLoser ? primaryLoser.name : null,
-      quitterColor: reason === 'forfeit' && primaryLoser ? primaryLoser.color : null,
-      newBalance: winnerBalance
-    });
+      winAmount: room.winAmount,
+      playersCount: active.length,
+      maxPlayers: room.maxPlayers,
+      waitingPlayers: active.map((color) => ({
+        color,
+        name: getPlayerLabel(room, color)
+      }))
+    };
+
+    if (room.mode === 2) twoPlayer.push(item);
+    else fourPlayer.push(item);
   }
 
-  losers.forEach((loser) => {
-    const loserSocket = io.sockets.sockets.get(loser.socketId);
-    if (loserSocket) {
-      loserSocket.emit('matchEnded', {
-        result: 'loss',
-        reason,
-        roomId: room.id,
-        mode: room.mode,
-        fee: room.fee,
-        winAmount,
-        winnerName,
-        winnerColor,
-        quitterName: reason === 'forfeit' ? loser.name : null,
-        quitterColor: reason === 'forfeit' ? loser.color : null,
-        newBalance: getBalance(loser.socketId)
-      });
-    }
-  });
-
-  // Kick all remaining sockets out of the room and delete it
-  Object.keys(room.players).forEach((sId) => {
-    const s = io.sockets.sockets.get(sId);
-    if (s) s.leave(room.id);
-    socketMeta.delete(sId);
-  });
-
-  rooms.delete(room.id);
-  broadcastLobbyStats();
+  return { twoPlayer, fourPlayer };
 }
 
-function startMatchCountdown(room) {
-  clearTurnTimer(room);
-  clearStartCountdown(room);
-
-  room.started = false;
-  room.pendingRoll = null;
-  room.movableIndices = [];
-  room.consecutiveSixes = 0;
-  room.startSeq += 1;
-  const seq = room.startSeq;
-
-  const active = getActiveColors(room);
-  if (!active.includes(room.currentTurn)) {
-    room.currentTurn = active[0] || room.colors[0];
-  }
-
-  room.countdownDeadline = Date.now() + COUNTDOWN_DURATION_MS;
-  room.message = 'Table full! Game starting in 3...';
-
-  broadcastRoom(room);
-  broadcastLobbyStats();
-
-  room.countdownTimer = setTimeout(() => {
-    room.countdownTimer = null;
-    if (!rooms.has(room.id) || room.startSeq !== seq) return;
-
-    const currentActive = getActiveColors(room);
-    if (room.gameOver || currentActive.length < room.mode) {
-      room.countdownDeadline = null;
-      if (!room.gameOver) {
-        room.message = `Waiting for players (${currentActive.length}/${room.mode})...`;
-      }
-      broadcastRoom(room);
-      broadcastLobbyStats();
-      return;
-    }
-
-    room.countdownDeadline = null;
-    room.started = true;
-    if (!currentActive.includes(room.currentTurn)) {
-      room.currentTurn = currentActive[0] || room.colors[0];
-    }
-    room.message = `GO! Turn: ${room.currentTurn} (Tap the dice)`;
-
-    io.to(room.id).emit('matchStarted', { roomId: room.id, startSeq: seq });
-    startTurnTimer(room);
-    broadcastRoom(room);
-    broadcastLobbyStats();
-  }, COUNTDOWN_DURATION_MS);
+function broadcastOpenMatches() {
+  io.emit('openMatches', buildOpenMatchesPayload());
 }
 
-// Always creates a fresh waiting room — never auto-pairs with another waiting player
-function createNewRoom(mode, fee) {
-  let id;
-  do {
-    const shortCode = crypto.randomBytes(2).toString('hex').toUpperCase();
-    id = `${mode}P-${shortCode}`;
-  } while (rooms.has(id));
-
-  const colors = MODE_COLORS[mode];
-
-  const room = {
-    id,
-    mode,
-    fee,
-    colors,
-    players: {},
-    tokens: createEmptyTokens(),
-    currentTurn: colors[0],
-    lastRoll: '-',
-    rollSeq: 0,
-    lastRolledBy: null,
-    pendingRoll: null,
-    consecutiveSixes: 0,
-    movableIndices: [],
-    started: false,
-    startSeq: 0,
-    countdownDeadline: null,
-    countdownTimer: null,
-    turnDeadline: null,
-    gameOver: false,
-    message: `Waiting for players (0/${mode})...`,
-    turnTimer: null
-  };
-
-  rooms.set(id, room);
-  return room;
-}
-
-function addPlayerToRoom(socket, room, name) {
-  const taken = new Set(Object.values(room.players).map((p) => p.color));
-  const openColor = room.colors.find((c) => !taken.has(c));
-  if (!openColor) return false;
-
-  room.players[socket.id] = { color: openColor, name };
-  socketMeta.set(socket.id, { roomId: room.id, color: openColor, name });
-  socket.join(room.id);
-
-  const active = getActiveColors(room);
-  if (!active.includes(room.currentTurn)) {
-    room.currentTurn = openColor;
-    room.pendingRoll = null;
-    room.movableIndices = [];
-    room.consecutiveSixes = 0;
-  }
-
-  socket.emit('assigned', {
-    color: openColor,
-    roomId: room.id,
+function serializeRoom(room) {
+  return {
+    roomId: room.roomId,
     mode: room.mode,
     fee: room.fee,
-    name
-  });
-
-  if (active.length === room.mode && !room.started && !room.gameOver) {
-    startMatchCountdown(room);
-  } else {
-    if (active.length < room.mode && !room.started && !room.gameOver) {
-      clearStartCountdown(room);
-      clearTurnTimer(room);
-      room.consecutiveSixes = 0;
-      room.message =
-        room.mode === 2
-          ? `Waiting for opponent to join (${active.length}/2)...`
-          : `Waiting for players (${active.length}/4)...`;
-    }
-    broadcastRoom(room);
-    broadcastLobbyStats();
-  }
-
-  return true;
+    winAmount: room.winAmount,
+    colors: room.colors,
+    activeColors: getActiveColors(room),
+    playerNames: room.playerNames,
+    tokens: room.tokens,
+    started: room.started,
+    gameOver: room.gameOver,
+    startSeq: room.startSeq,
+    countdownDeadline: room.countdownDeadline,
+    currentTurn: room.currentTurn,
+    turnDeadline: room.turnDeadline,
+    serverTime: Date.now(),
+    pendingRoll: room.pendingRoll,
+    movableIndices: room.movableIndices,
+    lastRoll: room.lastRoll,
+    lastRolledBy: room.lastRolledBy,
+    rollSeq: room.rollSeq,
+    consecutiveSixes: room.consecutiveSixes,
+    message: room.message
+  };
 }
 
-function toGlobalIndex(color, pos) {
-  if (pos < 0 || pos > 50) return null;
-  return (pos + OFFSETS[color]) % 52;
+function emitRoomState(room) {
+  io.to(room.roomId).emit('stateUpdate', serializeRoom(room));
 }
 
-function getMovableTokens(room, color, roll) {
-  const list = [];
-  room.tokens[color].forEach((pos, idx) => {
-    if (pos === -1 && roll === 6) list.push(idx);
-    else if (pos >= 0 && pos + roll <= LAST_INDEX) list.push(idx);
-  });
-  return list;
-}
-
-function pickFrontToken(room, color, movable) {
-  let bestIdx = movable[0];
-  let bestPos = room.tokens[color][bestIdx];
-  for (let i = 1; i < movable.length; i++) {
-    const idx = movable[i];
-    const pos = room.tokens[color][idx];
-    if (pos > bestPos) {
-      bestPos = pos;
-      bestIdx = idx;
-    }
-  }
-  return bestIdx;
-}
-
-function skipTurnForThreeSixes(room, color, isAuto = false) {
-  room.consecutiveSixes = 0;
-  room.pendingRoll = null;
-  room.movableIndices = [];
-  const next = nextActiveColor(room, color);
-  room.currentTurn = next;
-  room.message = isAuto
-    ? `Time up! Auto (6): ${color} rolled three 6s in a row! Turn skipped. Turn: ${next}`
-    : `${color} rolled 6 three times in a row! Turn skipped. Turn: ${next}`;
-  startTurnTimer(room);
-  broadcastRoom(room);
-}
-
-function performMove(room, color, tokenIndex, isAuto = false) {
-  const roll = room.pendingRoll;
-  const currentPos = room.tokens[color][tokenIndex];
-  const newPos = currentPos === -1 ? 0 : currentPos + roll;
-  room.tokens[color][tokenIndex] = newPos;
-
-  // Check captures across active opponents in this room outside safe squares
-  const capturedColors = [];
-  const myGlobal = toGlobalIndex(color, newPos);
-
-  if (myGlobal !== null && !SAFE_INDICES.has(myGlobal)) {
-    room.colors.forEach((other) => {
-      if (other === color) return;
-      room.tokens[other].forEach((oppPos, j) => {
-        if (toGlobalIndex(other, oppPos) === myGlobal) {
-          room.tokens[other][j] = -1;
-          if (!capturedColors.includes(other)) capturedColors.push(other);
-        }
-      });
-    });
-  }
-
-  room.pendingRoll = null;
-  room.movableIndices = [];
-
-  const prefix = isAuto ? `Time up! Auto (${roll}): ` : '';
-
-  if (room.tokens[color].every((p) => p === LAST_INDEX)) {
-    const entries = Object.entries(room.players);
-    const winnerEntry = entries.find(([, p]) => p.color === color);
-    if (winnerEntry) {
-      const [winnerSocketId, winnerInfo] = winnerEntry;
-      const losers = entries
-        .filter(([sId]) => sId !== winnerSocketId)
-        .map(([sId, info]) => ({ socketId: sId, name: info.name, color: info.color }));
-      finishRoomWithWinner(room, winnerSocketId, winnerInfo.name, winnerInfo.color, losers, 'finished');
-    } else {
-      room.gameOver = true;
-      room.consecutiveSixes = 0;
-      room.message = isAuto ? `${prefix}${color} WINS! ★` : `${color} WINS! ★`;
-      clearTurnTimer(room);
-      clearStartCountdown(room);
-      broadcastRoom(room);
-      broadcastLobbyStats();
-    }
-    return;
-  }
-
-  const reachedHome = newPos === LAST_INDEX;
-  const bonusTurn = roll === 6 || capturedColors.length > 0 || reachedHome;
-  const moveNote = currentPos === -1 ? 'moved out' : 'moved front token';
-
-  if (bonusTurn) {
-    const sixCount = room.consecutiveSixes;
-    const isDangerSix = roll === 6 && sixCount === MAX_CONSECUTIVE_SIXES - 1;
-    const sixNote =
-      roll === 6
-        ? isDangerSix
-          ? ` (${sixCount}/${MAX_CONSECUTIVE_SIXES} sixes — next 6 skips turn!)`
-          : ` (${sixCount}/${MAX_CONSECUTIVE_SIXES} sixes)`
-        : '';
-
-    if (capturedColors.length > 0) {
-      room.message = `${prefix}${color} captured ${capturedColors.join(' & ')}!${sixNote} Roll again!`;
-    } else if (reachedHome) {
-      room.message = `${prefix}${color} got a token home!${sixNote} Roll again!`;
-    } else {
-      const prompt = isDangerSix ? 'next 6 skips turn — roll again!' : 'roll again!';
-      room.message = isAuto
-        ? `${prefix}${color} ${moveNote} (${sixCount}/${MAX_CONSECUTIVE_SIXES}) — ${prompt}`
-        : `${color} rolled 6 (${sixCount}/${MAX_CONSECUTIVE_SIXES})! ${prompt.charAt(0).toUpperCase() + prompt.slice(1)}`;
-    }
-  } else {
-    room.consecutiveSixes = 0;
-    const next = nextActiveColor(room, color);
-    room.currentTurn = next;
-    room.message = isAuto
-      ? `${prefix}${color} ${moveNote}. Turn: ${next}`
-      : `Turn: ${next} (Tap the dice)`;
-  }
-
-  startTurnTimer(room);
-  broadcastRoom(room);
-}
-
-function startTurnTimer(room) {
-  clearTurnTimer(room);
+function getNextActiveColor(room, fromColor) {
   const active = getActiveColors(room);
-  if (room.gameOver || !room.started || room.countdownDeadline !== null || active.length < 2) {
+  if (active.length === 0) return null;
+  const idx = active.indexOf(fromColor);
+  if (idx === -1) return active[0];
+  return active[(idx + 1) % active.length];
+}
+
+function scheduleTurnTimer(room) {
+  clearTurnTimers(room);
+  const active = getActiveColors(room);
+  if (!room.started || room.gameOver || room.countdownDeadline || active.length < 2) {
+    room.consecutiveSixes = 0;
     return;
   }
 
   room.turnDeadline = Date.now() + TURN_DURATION_MS;
   room.turnTimer = setTimeout(() => {
     room.turnTimer = null;
-    if (!rooms.has(room.id) || room.gameOver || !room.started || getActiveColors(room).length < 2) {
-      room.turnDeadline = null;
-      if (rooms.has(room.id)) broadcastRoom(room);
-      return;
-    }
-
-    const timedOut = room.currentTurn;
-
-    // Case 1: Already rolled, auto-play the front glowing token
-    if (room.pendingRoll !== null) {
-      if (room.movableIndices.length > 0) {
-        const bestIdx = pickFrontToken(room, timedOut, room.movableIndices);
-        performMove(room, timedOut, bestIdx, true);
-      } else {
-        room.consecutiveSixes = 0;
-        const next = nextActiveColor(room, timedOut);
-        room.currentTurn = next;
-        room.pendingRoll = null;
-        room.movableIndices = [];
-        room.message = `Time up! ${timedOut} had no moves. Turn: ${next}`;
-        startTurnTimer(room);
-        broadcastRoom(room);
-      }
-      return;
-    }
-
-    // Case 2: Never rolled, auto-roll and check the three-sixes rule
-    const roll = crypto.randomInt(1, 7);
-    room.lastRoll = roll;
-    room.rollSeq += 1;
-    room.lastRolledBy = timedOut;
-
-    if (roll === 6) {
-      room.consecutiveSixes += 1;
-      if (room.consecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
-        skipTurnForThreeSixes(room, timedOut, true);
-        return;
-      }
-    } else {
-      room.consecutiveSixes = 0;
-    }
-
-    const movable = getMovableTokens(room, timedOut, roll);
-
-    if (movable.length === 0) {
-      room.pendingRoll = null;
-      room.movableIndices = [];
-      if (roll === 6) {
-        const prompt =
-          room.consecutiveSixes === MAX_CONSECUTIVE_SIXES - 1
-            ? 'next 6 skips turn — roll again!'
-            : 'roll again!';
-        room.message = `Time up! Auto (6): ${timedOut} had no moves (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}) — ${prompt}`;
-      } else {
-        room.consecutiveSixes = 0;
-        const next = nextActiveColor(room, timedOut);
-        room.currentTurn = next;
-        room.message = `Time up! Auto (${roll}): ${timedOut} had no moves. Turn: ${next}`;
-      }
-      startTurnTimer(room);
-      broadcastRoom(room);
-      return;
-    }
-
-    room.pendingRoll = roll;
-    room.movableIndices = movable;
-    const bestIdx = pickFrontToken(room, timedOut, movable);
-    performMove(room, timedOut, bestIdx, true);
+    handleTurnTimeout(room);
   }, TURN_DURATION_MS);
 }
 
-function leaveCurrentRoom(socket) {
-  const meta = socketMeta.get(socket.id);
-  if (!meta) return;
+function handleTurnTimeout(room) {
+  if (!rooms.has(room.roomId)) return;
+  if (!room.started || room.gameOver || room.countdownDeadline) return;
 
-  socketMeta.delete(socket.id);
-  socket.leave(meta.roomId);
-
-  const room = rooms.get(meta.roomId);
-  if (!room) {
-    broadcastLobbyStats();
+  const active = getActiveColors(room);
+  if (active.length < 2) {
+    room.consecutiveSixes = 0;
+    clearTurnTimers(room);
+    emitRoomState(room);
     return;
   }
 
-  const leavingColor = meta.color;
-  delete room.players[socket.id];
-
-  const remaining = getActiveColors(room);
-  if (remaining.length === 0) {
-    clearStartCountdown(room);
-    clearTurnTimer(room);
-    rooms.delete(room.id);
-  } else if (!room.started) {
-    // Player left before match began (including during the 3-second countdown)
-    clearStartCountdown(room);
-    clearTurnTimer(room);
+  const color = room.currentTurn;
+  if (!color || !room.seats[color]) {
+    room.currentTurn = active[0];
     room.consecutiveSixes = 0;
-    if (!room.gameOver) {
-      room.message =
-        room.mode === 2
-          ? `${leavingColor} left. Waiting for opponent to join (${remaining.length}/2)...`
-          : `${leavingColor} left. Waiting for players (${remaining.length}/4)...`;
-    }
-    broadcastRoom(room);
-  } else {
-    // Match was already running
-    if (remaining.length < 2) {
-      clearTurnTimer(room);
-      clearStartCountdown(room);
-      room.started = false;
-      room.tokens = createEmptyTokens();
-      room.lastRoll = '-';
-      room.lastRolledBy = null;
-      room.pendingRoll = null;
-      room.movableIndices = [];
-      room.consecutiveSixes = 0;
-      if (!room.gameOver) {
-        room.message =
-          room.mode === 2
-            ? `${leavingColor} left. Waiting for opponent to join (${remaining.length}/2)...`
-            : `${leavingColor} left. Waiting for players (${remaining.length}/4)...`;
-      }
-    } else if (!room.gameOver && leavingColor === room.currentTurn) {
-      room.consecutiveSixes = 0;
-      const next = nextActiveColor(room, leavingColor);
-      room.currentTurn = next;
-      room.pendingRoll = null;
-      room.movableIndices = [];
-      room.message = `${leavingColor} left. Turn: ${next} (Tap the dice)`;
-      startTurnTimer(room);
-    }
-    broadcastRoom(room);
+    room.pendingRoll = null;
+    room.movableIndices = [];
+    room.message = `${getPlayerLabel(room, room.currentTurn)}'s turn — roll the dice!`;
+    scheduleTurnTimer(room);
+    emitRoomState(room);
+    return;
   }
 
+  if (room.pendingRoll === null) {
+    performRoll(room, color, true);
+  } else if (room.movableIndices.length > 0) {
+    const frontIdx = [...room.movableIndices].sort(
+      (a, b) => room.tokens[color][b] - room.tokens[color][a]
+    )[0];
+    performMove(room, color, frontIdx, true);
+  } else {
+    advanceTurn(room, `${getPlayerLabel(room, color)} ran out of time.`);
+  }
+}
+
+function advanceTurn(room, prefixMsg = '') {
+  const active = getActiveColors(room);
+  room.pendingRoll = null;
+  room.movableIndices = [];
+  room.consecutiveSixes = 0;
+
+  if (active.length < 2) {
+    clearTurnTimers(room);
+    room.currentTurn = active[0] || null;
+    room.message = 'Waiting for players...';
+    emitRoomState(room);
+    return;
+  }
+
+  const nextColor = getNextActiveColor(room, room.currentTurn);
+  room.currentTurn = nextColor;
+  const nextLabel = getPlayerLabel(room, nextColor);
+  room.message = prefixMsg
+    ? `${prefixMsg} ${nextLabel}'s turn — roll the dice!`
+    : `${nextLabel}'s turn — roll the dice!`;
+
+  scheduleTurnTimer(room);
+  emitRoomState(room);
+}
+
+function performRoll(room, color, isAuto = false) {
+  if (!room.started || room.gameOver || room.countdownDeadline) return;
+  if (room.currentTurn !== color || room.pendingRoll !== null) return;
+
+  const active = getActiveColors(room);
+  if (active.length < 2) {
+    room.consecutiveSixes = 0;
+    clearTurnTimers(room);
+    emitRoomState(room);
+    return;
+  }
+
+  clearTurnTimers(room);
+
+  const roll = Math.floor(Math.random() * 6) + 1;
+  room.lastRoll = roll;
+  room.lastRolledBy = color;
+  room.rollSeq += 1;
+
+  const rollerName = getPlayerLabel(room, color);
+  const autoTag = isAuto ? ' (auto)' : '';
+
+  // Three consecutive sixes rule: skip turn and reset streak
+  if (roll === 6) {
+    room.consecutiveSixes += 1;
+    if (room.consecutiveSixes >= 3) {
+      room.consecutiveSixes = 0;
+      room.pendingRoll = null;
+      room.movableIndices = [];
+      advanceTurn(room, `${rollerName} rolled three 6s in a row${autoTag}! Turn skipped —`);
+      return;
+    }
+  } else {
+    room.consecutiveSixes = 0;
+  }
+
+  const movable = getMovableIndices(room, color, roll);
+  if (movable.length === 0) {
+    advanceTurn(room, `${rollerName} rolled ${roll}${autoTag} — no legal moves.`);
+    return;
+  }
+
+  room.pendingRoll = roll;
+  room.movableIndices = movable;
+  room.message = `${rollerName} rolled ${roll}${autoTag} — choose a token to move.`;
+
+  if (isAuto) {
+    scheduleTurnTimer(room);
+    room.autoMoveTimer = setTimeout(() => {
+      room.autoMoveTimer = null;
+      if (!rooms.has(room.roomId) || room.gameOver || !room.started) return;
+      if (room.currentTurn !== color || room.pendingRoll !== roll || room.movableIndices.length === 0) {
+        return;
+      }
+      const frontIdx = [...room.movableIndices].sort(
+        (a, b) => room.tokens[color][b] - room.tokens[color][a]
+      )[0];
+      performMove(room, color, frontIdx, true);
+    }, AUTO_MOVE_AFTER_AUTO_ROLL_MS);
+  } else {
+    scheduleTurnTimer(room);
+  }
+
+  emitRoomState(room);
+}
+
+function finishMatchWithWinner(room, winnerColor, reason = 'normal', quitterInfo = null) {
+  if (room.gameOver) return;
+  room.gameOver = true;
+  clearAllRoomTimers(room);
+
+  const winnerSocketId = room.seats[winnerColor];
+  const winnerName = getPlayerLabel(room, winnerColor);
+
+  if (winnerSocketId) {
+    const updatedBal = getBalance(winnerSocketId) + room.winAmount;
+    socketBalances.set(winnerSocketId, updatedBal);
+    emitBalance(winnerSocketId);
+
+    io.to(winnerSocketId).emit('matchEnded', {
+      result: 'win',
+      reason,
+      quitterName: quitterInfo ? quitterInfo.name : undefined,
+      winAmount: room.winAmount,
+      newBalance: updatedBal
+    });
+    socketToRoom.delete(winnerSocketId);
+  }
+
+  // Notify remaining losing players (for normal win)
+  for (const color of room.colors) {
+    const sid = room.seats[color];
+    if (!sid || color === winnerColor) continue;
+    io.to(sid).emit('matchEnded', {
+      result: 'loss',
+      reason: 'normal',
+      winnerName,
+      winAmount: room.winAmount,
+      newBalance: getBalance(sid)
+    });
+    socketToRoom.delete(sid);
+  }
+
+  // Notify quitting player if this was a forfeit win
+  if (quitterInfo && quitterInfo.socketId && !quitterInfo.isDisconnect) {
+    io.to(quitterInfo.socketId).emit('matchEnded', {
+      result: 'loss',
+      reason: 'forfeit',
+      winnerName,
+      winAmount: room.winAmount,
+      newBalance: getBalance(quitterInfo.socketId)
+    });
+  }
+
+  rooms.delete(room.roomId);
+  broadcastOpenMatches();
   broadcastLobbyStats();
 }
 
-function handleQuitGame(socket) {
-  const meta = socketMeta.get(socket.id);
-  if (!meta) return;
+function performMove(room, color, tokenIdx, isAuto = false) {
+  if (!room.started || room.gameOver || room.countdownDeadline) return;
+  if (room.currentTurn !== color || room.pendingRoll === null) return;
+  if (!room.movableIndices.includes(tokenIdx)) return;
 
-  const room = rooms.get(meta.roomId);
-  if (!room) {
-    socketMeta.delete(socket.id);
-    socket.emit('leftRoom');
+  clearTurnTimers(room);
+
+  const roll = room.pendingRoll;
+  const currentPos = room.tokens[color][tokenIdx];
+  const nextPos = currentPos === -1 ? 0 : currentPos + roll;
+  room.tokens[color][tokenIdx] = nextPos;
+
+  const moverName = getPlayerLabel(room, color);
+  const autoTag = isAuto ? ' (auto)' : '';
+  const reachedHome = currentPos < LAST_INDEX && nextPos === LAST_INDEX;
+
+  // Check capture on shared main track (indices 0..50)
+  let capturedCount = 0;
+  if (nextPos >= 0 && nextPos <= 50) {
+    const landingKey = coordKey(PATHS[color][nextPos]);
+    if (!SAFE_SQUARES.has(landingKey)) {
+      for (const otherColor of room.colors) {
+        if (otherColor === color) continue;
+        const otherTokens = room.tokens[otherColor];
+        for (let j = 0; j < otherTokens.length; j++) {
+          const oppPos = otherTokens[j];
+          if (oppPos >= 0 && oppPos <= 50) {
+            if (coordKey(PATHS[otherColor][oppPos]) === landingKey) {
+              otherTokens[j] = -1;
+              capturedCount += 1;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  room.pendingRoll = null;
+  room.movableIndices = [];
+
+  // Check win condition: all 4 tokens at center home
+  if (room.tokens[color].every((pos) => pos === LAST_INDEX)) {
+    finishMatchWithWinner(room, color, 'normal');
+    return;
+  }
+
+  const getsBonusTurn = roll === 6 || capturedCount > 0 || reachedHome;
+  if (getsBonusTurn) {
+    let reasonNote = 'Bonus turn!';
+    if (capturedCount > 0) reasonNote = `Captured ${capturedCount} token${capturedCount > 1 ? 's' : ''}! Bonus turn —`;
+    else if (reachedHome) reasonNote = 'Reached home! Bonus turn —';
+    else if (roll === 6) reasonNote = 'Rolled a 6! Bonus turn —';
+
+    room.message = `${moverName}${autoTag}: ${reasonNote} roll again!`;
+    scheduleTurnTimer(room);
+    emitRoomState(room);
+  } else {
+    advanceTurn(room, `${moverName} moved${autoTag}.`);
+  }
+}
+
+function startCountdownIfFull(room) {
+  const active = getActiveColors(room);
+  if (room.started || room.countdownDeadline || room.gameOver) return;
+  if (active.length < room.maxPlayers) return;
+
+  room.startSeq += 1;
+  room.consecutiveSixes = 0;
+  room.countdownDeadline = Date.now() + COUNTDOWN_MS;
+  room.message = 'Table full! Game starting in 3...';
+
+  if (room.countdownTimer) clearTimeout(room.countdownTimer);
+  room.countdownTimer = setTimeout(() => {
+    room.countdownTimer = null;
+    if (!rooms.has(room.roomId) || room.gameOver) return;
+    if (getActiveColors(room).length < room.maxPlayers) {
+      room.countdownDeadline = null;
+      room.message = 'Waiting for players...';
+      emitRoomState(room);
+      broadcastOpenMatches();
+      return;
+    }
+
+    room.countdownDeadline = null;
+    room.started = true;
+    room.consecutiveSixes = 0;
+    room.pendingRoll = null;
+    room.movableIndices = [];
+    room.lastRoll = null;
+    room.lastRolledBy = null;
+    room.currentTurn = getActiveColors(room)[0];
+    room.message = `${getPlayerLabel(room, room.currentTurn)}'s turn — roll the dice!`;
+
+    io.to(room.roomId).emit('matchStarted', {
+      roomId: room.roomId,
+      startSeq: room.startSeq
+    });
+
+    scheduleTurnTimer(room);
+    emitRoomState(room);
+    broadcastOpenMatches();
+    broadcastLobbyStats();
+  }, COUNTDOWN_MS);
+}
+
+function createRoom(mode, fee) {
+  roomCounter += 1;
+  const roomId = `LUDO-${roomCounter}`;
+  const colors = [...MODE_COLORS[mode]];
+  const seats = {};
+  const playerNames = {};
+  const tokens = {};
+
+  colors.forEach((c) => {
+    seats[c] = null;
+    tokens[c] = [-1, -1, -1, -1];
+  });
+
+  const room = {
+    roomId,
+    mode,
+    maxPlayers: mode,
+    fee,
+    winAmount: Math.round(fee * mode * PAYOUT_MULTIPLIER),
+    colors,
+    seats,
+    playerNames,
+    tokens,
+    started: false,
+    gameOver: false,
+    startSeq: 0,
+    countdownDeadline: null,
+    countdownTimer: null,
+    currentTurn: null,
+    turnDeadline: null,
+    turnTimer: null,
+    autoMoveTimer: null,
+    pendingRoll: null,
+    movableIndices: [],
+    lastRoll: null,
+    lastRolledBy: null,
+    rollSeq: 0,
+    consecutiveSixes: 0,
+    message: 'Waiting for players...'
+  };
+
+  rooms.set(roomId, room);
+  return room;
+}
+
+function removePlayerFromRoom(socket, { isDisconnect = false } = {}) {
+  const roomId = socketToRoom.get(socket.id);
+  if (!roomId) return;
+  socketToRoom.delete(socket.id);
+
+  const room = rooms.get(roomId);
+  if (!room) return;
+
+  const color = getSocketColor(room, socket.id);
+  if (!color) return;
+
+  const quitterName = getPlayerLabel(room, color);
+  const wasTurn = room.currentTurn === color;
+  room.seats[color] = null;
+  delete room.playerNames[color];
+  socket.leave(roomId);
+
+  const remaining = getActiveColors(room);
+
+  // Waiting lobby / countdown (match not started yet)
+  if (!room.started) {
+    if (room.countdownTimer) {
+      clearTimeout(room.countdownTimer);
+      room.countdownTimer = null;
+    }
+    room.countdownDeadline = null;
+    room.consecutiveSixes = 0;
+
+    if (!isDisconnect) {
+      socket.emit('leftRoom');
+    }
+
+    if (remaining.length === 0) {
+      clearAllRoomTimers(room);
+      rooms.delete(roomId);
+    } else {
+      room.message = 'Waiting for players...';
+      emitRoomState(room);
+    }
+
+    broadcastOpenMatches();
     broadcastLobbyStats();
     return;
   }
 
-  if (room.started && !room.gameOver) {
-    const entries = Object.entries(room.players);
-    const others = entries.filter(([sId]) => sId !== socket.id);
+  // Active match forfeit
+  room.tokens[color] = [-1, -1, -1, -1];
 
-    if (others.length === 1) {
-      const [winnerSocketId, winnerInfo] = others[0];
-      const losers = [{ socketId: socket.id, name: meta.name, color: meta.color }];
-      finishRoomWithWinner(room, winnerSocketId, winnerInfo.name, winnerInfo.color, losers, 'forfeit');
-      return;
-    }
-
-    if (others.length >= 2) {
-      // 4-player match with 3+ active players: quitter loses & leaves, others continue
-      const leavingColor = meta.color;
-      const leavingName = meta.name;
-      delete room.players[socket.id];
-      socketMeta.delete(socket.id);
-      socket.leave(room.id);
-
-      socket.emit('matchEnded', {
-        result: 'loss',
-        reason: 'forfeit_partial',
-        roomId: room.id,
-        mode: room.mode,
-        fee: room.fee,
-        winAmount: getWinAmount(room),
-        winnerName: null,
-        winnerColor: null,
-        quitterName: leavingName,
-        quitterColor: leavingColor,
-        newBalance: getBalance(socket.id)
-      });
-
-      if (leavingColor === room.currentTurn) {
-        room.consecutiveSixes = 0;
-        const next = nextActiveColor(room, leavingColor);
-        room.currentTurn = next;
-        room.pendingRoll = null;
-        room.movableIndices = [];
-        room.message = `${leavingColor} (${leavingName}) quit the match. Turn: ${next} (Tap the dice)`;
-        startTurnTimer(room);
-      } else {
-        room.message = `${leavingColor} (${leavingName}) quit the match.`;
-      }
-      broadcastRoom(room);
-      broadcastLobbyStats();
-      return;
-    }
+  if (remaining.length === 0) {
+    clearAllRoomTimers(room);
+    rooms.delete(roomId);
+    broadcastOpenMatches();
+    broadcastLobbyStats();
+    return;
   }
 
-  // Waiting room, 3-second countdown, or alone in room — return cleanly with no forfeit
-  leaveCurrentRoom(socket);
-  socket.emit('leftRoom');
-}
+  if (remaining.length === 1) {
+    finishMatchWithWinner(room, remaining[0], 'forfeit', {
+      socketId: socket.id,
+      name: quitterName,
+      isDisconnect
+    });
+    return;
+  }
 
-function handleCreateMatch(socket, payload) {
-  leaveCurrentRoom(socket);
+  // 4-player game with 2+ active players still playing
+  if (!isDisconnect) {
+    socket.emit('matchEnded', {
+      result: 'loss',
+      reason: 'forfeit_partial',
+      winAmount: room.winAmount,
+      newBalance: getBalance(socket.id)
+    });
+  }
 
-  const mode = Number(payload && payload.mode) === 4 ? 4 : 2;
-  const rawFee = Number(payload && payload.fee);
-  const fee = ALLOWED_FEES.has(rawFee) ? rawFee : 50;
-  const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
+  if (wasTurn) {
+    room.pendingRoll = null;
+    room.movableIndices = [];
+    room.consecutiveSixes = 0;
+    const nextIdx = (room.colors.indexOf(color) + 1) % room.colors.length;
+    let nextColor = remaining[0];
+    for (let step = 0; step < room.colors.length; step++) {
+      const candidate = room.colors[(nextIdx + step) % room.colors.length];
+      if (room.seats[candidate]) {
+        nextColor = candidate;
+        break;
+      }
+    }
+    room.currentTurn = nextColor;
+    room.message = `${quitterName} left the match. ${getPlayerLabel(room, nextColor)}'s turn — roll the dice!`;
+    scheduleTurnTimer(room);
+  } else {
+    room.message = `${quitterName} left the match.`;
+  }
 
-  const room = createNewRoom(mode, fee);
-  addPlayerToRoom(socket, room, name);
+  emitRoomState(room);
+  broadcastOpenMatches();
+  broadcastLobbyStats();
 }
 
 io.on('connection', (socket) => {
-  socketBalances.set(socket.id, DEFAULT_BALANCE);
-  sendBalance(socket, DEFAULT_BALANCE);
-  socket.emit('lobbyStats', getLobbyStats());
-  socket.emit('openMatches', getOpenMatches());
+  socketBalances.set(socket.id, 0);
+  emitBalance(socket.id);
+  socket.emit('openMatches', buildOpenMatchesPayload());
+  broadcastLobbyStats();
 
-  socket.on('createMatch', (payload) => handleCreateMatch(socket, payload));
-  socket.on('joinGame', (payload) => handleCreateMatch(socket, payload));
+  socket.on('createMatch', (payload = {}) => {
+    const mode = Number(payload.mode) === 4 ? 4 : 2;
+    const fee = ALLOWED_FEES.includes(Number(payload.fee)) ? Number(payload.fee) : 50;
+    const name = sanitizeName(payload.name);
 
-  socket.on('joinRoom', (payload) => {
-    const roomId = String((payload && payload.roomId) || '').trim();
-    const name = String((payload && payload.name) || '').trim().slice(0, 18) || 'Player';
+    if (socketToRoom.has(socket.id)) {
+      removePlayerFromRoom(socket, { isDisconnect: false });
+    }
+
+    const room = createRoom(mode, fee);
+    const assignedColor = room.colors[0];
+    room.seats[assignedColor] = socket.id;
+    room.playerNames[assignedColor] = name;
+
+    socketToRoom.set(socket.id, room.roomId);
+    socket.join(room.roomId);
+
+    socket.emit('assigned', {
+      color: assignedColor,
+      roomId: room.roomId,
+      mode: room.mode,
+      fee: room.fee,
+      name
+    });
+
+    emitRoomState(room);
+    broadcastOpenMatches();
+    broadcastLobbyStats();
+  });
+
+  socket.on('joinRoom', (payload = {}) => {
+    const roomId = String(payload.roomId || '').trim();
+    const name = sanitizeName(payload.name);
     const room = rooms.get(roomId);
 
-    if (!room || room.gameOver || room.started || room.countdownDeadline !== null) {
+    if (!room || room.gameOver) {
       socket.emit('joinError', { message: 'That match is no longer available.' });
-      socket.emit('openMatches', getOpenMatches());
+      return;
+    }
+    if (room.started || room.countdownDeadline) {
+      socket.emit('joinError', { message: 'That match has already started.' });
       return;
     }
 
-    const currentMeta = socketMeta.get(socket.id);
-    if (currentMeta && currentMeta.roomId === room.id) return;
-
-    if (Object.keys(room.players).length >= room.mode) {
+    const openColor = room.colors.find((c) => !room.seats[c]);
+    if (!openColor) {
       socket.emit('joinError', { message: 'That match is already full.' });
-      socket.emit('openMatches', getOpenMatches());
       return;
     }
 
-    leaveCurrentRoom(socket);
-    if (!addPlayerToRoom(socket, room, name)) {
-      socket.emit('joinError', { message: 'Could not join that match.' });
-      socket.emit('openMatches', getOpenMatches());
+    if (socketToRoom.has(socket.id)) {
+      if (socketToRoom.get(socket.id) === roomId) return;
+      removePlayerFromRoom(socket, { isDisconnect: false });
     }
+
+    room.seats[openColor] = socket.id;
+    room.playerNames[openColor] = name;
+
+    socketToRoom.set(socket.id, room.roomId);
+    socket.join(room.roomId);
+
+    socket.emit('assigned', {
+      color: openColor,
+      roomId: room.roomId,
+      mode: room.mode,
+      fee: room.fee,
+      name
+    });
+
+    startCountdownIfFull(room);
+    emitRoomState(room);
+    broadcastOpenMatches();
+    broadcastLobbyStats();
   });
 
   socket.on('rollDice', () => {
-    const meta = socketMeta.get(socket.id);
-    if (!meta) return;
-    const room = rooms.get(meta.roomId);
+    const roomId = socketToRoom.get(socket.id);
+    if (!roomId) return;
+    const room = rooms.get(roomId);
     if (!room) return;
-
-    const color = meta.color;
-    if (
-      room.gameOver ||
-      !room.started ||
-      room.countdownDeadline !== null ||
-      color !== room.currentTurn ||
-      room.pendingRoll !== null ||
-      getActiveColors(room).length < 2
-    ) {
-      return;
-    }
-
-    const roll = crypto.randomInt(1, 7);
-    room.lastRoll = roll;
-    room.rollSeq += 1;
-    room.lastRolledBy = color;
-
-    if (roll === 6) {
-      room.consecutiveSixes += 1;
-      if (room.consecutiveSixes >= MAX_CONSECUTIVE_SIXES) {
-        skipTurnForThreeSixes(room, color, false);
-        return;
-      }
-    } else {
-      room.consecutiveSixes = 0;
-    }
-
-    const movable = getMovableTokens(room, color, roll);
-
-    if (movable.length === 0) {
-      room.pendingRoll = null;
-      room.movableIndices = [];
-      if (roll === 6) {
-        const prompt =
-          room.consecutiveSixes === MAX_CONSECUTIVE_SIXES - 1
-            ? 'next 6 skips turn — roll again!'
-            : 'roll again!';
-        room.message = `${color} rolled 6 (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}, no moves) — ${prompt}`;
-      } else {
-        room.consecutiveSixes = 0;
-        const next = nextActiveColor(room, color);
-        room.currentTurn = next;
-        room.message = `${color} rolled ${roll} (no moves). Turn: ${next}`;
-      }
-    } else {
-      room.pendingRoll = roll;
-      room.movableIndices = movable;
-      room.message =
-        roll === 6
-          ? `${color} rolled 6 (${room.consecutiveSixes}/${MAX_CONSECUTIVE_SIXES}) — tap a glowing token!`
-          : `${color} rolled ${roll} — tap a glowing token!`;
-    }
-
-    startTurnTimer(room);
-    broadcastRoom(room);
+    const color = getSocketColor(room, socket.id);
+    if (!color) return;
+    performRoll(room, color, false);
   });
 
-  socket.on('moveToken', (tokenIndex) => {
-    const meta = socketMeta.get(socket.id);
-    if (!meta) return;
-    const room = rooms.get(meta.roomId);
+  socket.on('moveToken', (idx) => {
+    const roomId = socketToRoom.get(socket.id);
+    if (!roomId) return;
+    const room = rooms.get(roomId);
     if (!room) return;
-
-    const color = meta.color;
-    if (
-      room.gameOver ||
-      !room.started ||
-      room.countdownDeadline !== null ||
-      color !== room.currentTurn ||
-      room.pendingRoll === null ||
-      !Number.isInteger(tokenIndex) ||
-      !room.movableIndices.includes(tokenIndex)
-    ) {
-      return;
-    }
-
-    performMove(room, color, tokenIndex, false);
+    const color = getSocketColor(room, socket.id);
+    if (!color) return;
+    performMove(room, color, Number(idx), false);
   });
 
   socket.on('quitGame', () => {
-    handleQuitGame(socket);
-  });
-
-  socket.on('leaveRoom', () => {
-    leaveCurrentRoom(socket);
+    removePlayerFromRoom(socket, { isDisconnect: false });
   });
 
   socket.on('disconnect', () => {
-    leaveCurrentRoom(socket);
+    removePlayerFromRoom(socket, { isDisconnect: true });
     socketBalances.delete(socket.id);
+    broadcastLobbyStats();
   });
 });
 
-const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log(`Ludo server is running on port ${PORT}`);
+  console.log(`Online Ludo server running on port ${PORT}`);
 });
