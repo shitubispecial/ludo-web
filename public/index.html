@@ -2661,41 +2661,7 @@
       hideThreeSixesBanner();
       closeQuitModal();
       hideCountdownOverlay();
-      function updateTimerUI() {
-      if (!currentDeadline) {
-        timerFill.style.width = '0%';
-        timerFill.classList.remove('warning', 'urgent');
-        lastTimerWarnKey = null;
-        return;
-      }
-
-      const nowServer = Date.now() + serverClockOffset;
-      const msLeft = Math.max(0, currentDeadline - nowServer);
-      const secsLeft = Math.ceil(msLeft / 1000);
-      const pct = Math.min(100, (msLeft / TURN_DURATION_MS) * 100);
-
-      timerFill.style.width = `${pct}%`;
-
-      const isUrgent = secsLeft <= 3;
-      const isWarning = secsLeft > 3 && secsLeft <= 5;
-      timerFill.classList.toggle('warning', isWarning);
-      timerFill.classList.toggle('urgent', isUrgent);
-
-      if (
-        inRoom &&
-        currentMatchStarted &&
-        !currentCountdownDeadline &&
-        currentActiveCount >= 2 &&
-        secsLeft >= 1 &&
-        secsLeft <= 3
-      ) {
-        const warnKey = `${currentDeadline}-${secsLeft}`;
-        if (lastTimerWarnKey !== warnKey) {
-          lastTimerWarnKey = warnKey;
-          playLowTimerSound(secsLeft, currentTurnColor === myColor);
-        }
-      }
-    };
+      updateTimerUI();
       gameScreen.style.display = 'none';
       lobbyScreen.style.display = 'block';
     }
@@ -3069,8 +3035,6 @@
 
     function updateTimerUI() {
       if (!currentDeadline) {
-        timerBox.textContent = '--';
-        timerBox.classList.remove('warning', 'urgent');
         timerFill.style.width = '0%';
         timerFill.classList.remove('warning', 'urgent');
         lastTimerWarnKey = null;
@@ -3082,13 +3046,10 @@
       const secsLeft = Math.ceil(msLeft / 1000);
       const pct = Math.min(100, (msLeft / TURN_DURATION_MS) * 100);
 
-      timerBox.textContent = `${secsLeft}s`;
       timerFill.style.width = `${pct}%`;
 
       const isUrgent = secsLeft <= 3;
       const isWarning = secsLeft > 3 && secsLeft <= 5;
-      timerBox.classList.toggle('warning', isWarning);
-      timerBox.classList.toggle('urgent', isUrgent);
       timerFill.classList.toggle('warning', isWarning);
       timerFill.classList.toggle('urgent', isUrgent);
 
