@@ -6,84 +6,156 @@
   <title>Online Ludo</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: #1a1a2e; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 16px 12px 28px; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #1a1a2e; color: #fff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 14px; }
+    button, input, select { font-family: inherit; }
 
-    /* Lobby */
-    #lobbyScreen { width: min(94vw, 540px); }
-    .lobby-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    /* Lobby & Shared Header */
+    #lobbyScreen { width: min(96vw, 680px); }
+    .lobby-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
     .brand { display: flex; align-items: center; gap: 10px; font-size: 1.32rem; font-weight: bold; }
-    .brand-icon { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; padding: 5px; border-radius: 9px; background: #16213e; border: 1.5px solid rgba(255,255,255,.14); }
-    .brand-icon span { width: 9px; height: 9px; border-radius: 50%; display: block; }
+    .brand-icon { display: grid; grid-template-columns: repeat(2, 10px); grid-template-rows: repeat(2, 10px); gap: 3px; }
+    .brand-icon span { border-radius: 3px; }
     .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    .balance-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #0f3460; border: 1px solid rgba(241,196,15,.45); color: #f1c40f; font-size: .78rem; font-weight: bold; white-space: nowrap; }
-    .balance-label { color: #cbd5e1; font-size: .7rem; text-transform: uppercase; letter-spacing: .4px; }
-    .account-pill-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(147,197,253,.5); background: rgba(59,130,246,.18); color: #bfdbfe; font-size: .78rem; font-weight: bold; cursor: pointer; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-    .account-pill-btn:hover { border-color: #f1c40f; color: #fff; }
-    .account-pill-btn.signed-in { background: rgba(46,204,113,.16); border-color: rgba(46,204,113,.5); color: #86efac; }
-    .sound-btn { padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: #16213e; color: #f8fafc; font-size: .78rem; font-weight: bold; cursor: pointer; }
-    .sound-btn:hover { border-color: #f1c40f; }
-    .sound-btn.muted { color: #94a3b8; border-color: rgba(148,163,184,.25); }
-    .online-pill { padding: 5px 10px; border-radius: 999px; background: rgba(46,204,113,.16); border: 1px solid rgba(46,204,113,.45); color: #6ee7b7; font-size: .78rem; font-weight: bold; white-space: nowrap; }
-    .quit-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(231,76,60,.65); background: rgba(231,76,60,.18); color: #ff8a80; font-size: .78rem; font-weight: bold; cursor: pointer; }
-    .quit-btn:hover { background: #e74c3c; color: #fff; }
+    .online-pill, .sound-btn, .balance-pill, .account-pill-btn { padding: 6px 11px; border-radius: 999px; background: #16213e; border: 1px solid rgba(255,255,255,.15); font-size: .8rem; font-weight: bold; color: #f8fafc; white-space: nowrap; }
+    .sound-btn, .balance-pill, .account-pill-btn { cursor: pointer; }
+    .sound-btn.muted { color: #94a3b8; border-color: rgba(255,255,255,.08); }
+    .balance-pill { background: #0f3460; border-color: rgba(241,196,15,.5); color: #f1c40f; }
+    .balance-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .4px; color: #cbd5e1; margin-right: 4px; }
+    .account-pill-btn { background: #e94560; border-color: #e94560; }
+    .account-pill-btn.signed-in { background: #16213e; border-color: rgba(46,204,113,.55); color: #86efac; }
+    .online-pill { color: #7bed9f; }
+    .quit-btn { padding: 6px 13px; border: none; border-radius: 8px; background: #e74c3c; color: #fff; font-size: .84rem; font-weight: bold; cursor: pointer; }
 
-    /* Nav: Home | Profile | Instant Matches */
-    .lobby-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: #16213e; padding: 5px; border-radius: 12px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,.08); }
-    .nav-tab { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 6px; border: none; border-radius: 9px; background: transparent; color: #94a3b8; font-size: clamp(.76rem, 2.7vw, .9rem); font-weight: bold; cursor: pointer; white-space: nowrap; }
-    .nav-tab.active { background: #e94560; color: #fff; }
-    .tab-badge { padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.16); font-size: .72rem; }
-    .tab-badge.live { background: #2ecc71; color: #0b1f14; }
+    /* Tabs */
+    .lobby-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #16213e; padding: 5px; border-radius: 12px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,.08); }
+    .nav-tab { border: none; background: transparent; color: #94a3b8; font-size: .86rem; font-weight: bold; padding: 9px 6px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .nav-tab.active { background: #0f3460; color: #fff; }
+    .short-label { display: none; }
+    @media (max-width: 480px) { .long-label { display: none; } .short-label { display: inline; } .nav-tab { font-size: .8rem; padding: 9px 4px; } }
+    .tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,.12); color: #cbd5e1; font-size: .72rem; }
+    .tab-badge.live { background: #e94560; color: #fff; }
 
+    /* Lobby Notice */
+    .lobby-notice { display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(231,76,60,.18); border: 1px solid #e74c3c; color: #ffb3ad; font-size: .84rem; font-weight: bold; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .lobby-notice.show { display: flex; }
+    .lobby-notice-btn { border: none; border-radius: 7px; background: #f1c40f; color: #111827; font-size: .78rem; font-weight: bold; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+
+    .section-title { margin: 0 0 4px; font-size: 1.15rem; }
+    .section-sub { margin: 0 0 14px; font-size: .84rem; color: #a0aec0; line-height: 1.38; }
     .home-section { display: block; }
-    .profile-section, .instant-section { display: none; }
-    .section-title { margin: 0 0 4px; font-size: 1.2rem; }
-    .section-sub { margin: 0 0 14px; font-size: .86rem; color: #94a3b8; line-height: 1.38; }
+    .profile-section, .wallet-section, .instant-section { display: none; }
 
-    .player-setup, .profile-card { background: #16213e; border-radius: 14px; padding: 15px; margin-bottom: 13px; border: 1px solid rgba(255,255,255,.09); }
-    .profile-card h3 { margin: 0 0 4px; font-size: .98rem; color: #f8fafc; }
-    .profile-card-sub { margin: 0 0 12px; font-size: .8rem; color: #94a3b8; line-height: 1.35; }
-    .field-label { display: block; font-size: .76rem; font-weight: bold; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .4px; }
-
-    .identity-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0f172a; border: 1.5px solid rgba(255,255,255,.12); margin-bottom: 12px; flex-wrap: wrap; }
-    .identity-text { font-size: .86rem; color: #cbd5e1; }
+    /* Player Setup */
+    .player-setup { background: #16213e; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .field-label { display: block; font-size: .74rem; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; color: #94a3b8; margin-bottom: 4px; }
+    .identity-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0f172a; border: 1px solid rgba(255,255,255,.1); margin-bottom: 6px; flex-wrap: wrap; }
+    .identity-text { font-size: .85rem; color: #cbd5e1; line-height: 1.35; }
     .identity-text strong { color: #f1c40f; }
-    .identity-action-btn { padding: 6px 12px; border-radius: 7px; border: none; background: #0f3460; color: #bfdbfe; font-size: .78rem; font-weight: bold; cursor: pointer; }
-    .identity-action-btn:hover { background: #1d4e89; color: #fff; }
-    .identity-action-btn.primary { background: #e94560; color: #fff; }
-
+    .identity-action-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #334155; color: #fff; font-size: .8rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .identity-action-btn.primary { background: #e94560; border-color: #e94560; }
     .fee-row { display: flex; flex-wrap: wrap; gap: 7px; }
-    .fee-pill { padding: 6px 11px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.14); background: #0f172a; color: #cbd5e1; font-size: .82rem; font-weight: bold; cursor: pointer; }
-    .fee-pill.active { background: #f1c40f; border-color: #f1c40f; color: #0f172a; }
+    .fee-pill { padding: 7px 11px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.14); background: #0f172a; color: #cbd5e1; font-size: .81rem; font-weight: bold; cursor: pointer; }
+    .fee-pill.active { background: #f1c40f; border-color: #f1c40f; color: #111827; }
 
-    /* Profile & Forms */
+    /* Cards & Forms */
+    .profile-card, .wallet-card { background: #16213e; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 15px; margin-bottom: 12px; }
+    .profile-card h3, .wallet-card h3 { margin: 0 0 5px; font-size: 1rem; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .profile-card-sub, .wallet-card-sub { margin: 0 0 12px; font-size: .82rem; color: #94a3b8; line-height: 1.4; }
     .profile-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .profile-hero-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .profile-avatar { width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg,#e94560,#f1c40f); color: #0f172a; font-size: 1.3rem; font-weight: bold; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; border: 2px solid rgba(255,255,255,.25); }
-    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .profile-identity { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .profile-avatar { width: 46px; height: 46px; border-radius: 50%; background: #0f3460; border: 2px solid #f1c40f; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.15rem; color: #f1c40f; overflow: hidden; flex-shrink: 0; }
+    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .profile-identity { min-width: 0; }
     .profile-username { font-size: 1.08rem; font-weight: bold; color: #f1c40f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .profile-email { font-size: .78rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .profile-balance-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; justify-content: space-between; font-size: .86rem; }
+    .profile-balance-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .86rem; flex-wrap: wrap; }
     .profile-balance-row strong { color: #f1c40f; font-size: .96rem; }
-    .saved-chip { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(46,204,113,.16); border: 1px solid rgba(46,204,113,.4); color: #6ee7b7; font-size: .72rem; font-weight: bold; }
+    .saved-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: rgba(46,204,113,.16); border: 1px solid rgba(46,204,113,.4); color: #6ee7b7; font-size: .7rem; font-weight: bold; }
     .form-stack { display: flex; flex-direction: column; gap: 10px; }
     .form-input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid rgba(255,255,255,.16); background: #0f172a; color: #f8fafc; font-size: .92rem; outline: none; }
     .form-input:focus { border-color: #f1c40f; }
+    .input-with-btn { display: flex; gap: 8px; align-items: stretch; }
+    .input-with-btn .form-input { flex: 1; min-width: 0; }
     .form-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .primary-btn { padding: 10px 14px; border-radius: 8px; border: none; background: #e94560; color: #fff; font-size: .88rem; font-weight: bold; cursor: pointer; }
-    .primary-btn:hover { background: #d63651; }
-    .secondary-btn { padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #334155; color: #f1f5f9; font-size: .86rem; font-weight: bold; cursor: pointer; }
-    .secondary-btn:hover { background: #475569; }
-    .form-msg { display: none; padding: 8px 10px; border-radius: 7px; font-size: .81rem; font-weight: bold; line-height: 1.35; }
+    .primary-btn:hover:not(:disabled) { background: #d63651; }
+    .primary-btn.green { background: #2ecc71; color: #0b1f14; }
+    .primary-btn.green:hover:not(:disabled) { background: #27ae60; color: #fff; }
+    .primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+    .secondary-btn { padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #334155; color: #f1f5f9; font-size: .85rem; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .secondary-btn:hover:not(:disabled) { background: #475569; }
+    .secondary-btn.small { padding: 6px 10px; font-size: .76rem; }
+    .form-msg { display: none; padding: 8px 10px; border-radius: 7px; font-size: .81rem; font-weight: bold; line-height: 1.38; }
     .form-msg.error { display: block; background: rgba(231,76,60,.18); border: 1px solid #e74c3c; color: #ffb3ad; }
     .form-msg.success { display: block; background: rgba(46,204,113,.18); border: 1px solid #2ecc71; color: #86efac; }
+    .form-msg.info { display: block; background: rgba(59,130,246,.16); border: 1px solid rgba(147,197,253,.5); color: #bfdbfe; }
     .google-btn-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 0 4px; }
     .google-config-note { display: none; width: 100%; padding: 10px 12px; border-radius: 9px; background: rgba(241,196,15,.12); border: 1px dashed rgba(241,196,15,.55); color: #fde68a; font-size: .8rem; line-height: 1.4; text-align: center; }
     .google-config-note code { background: rgba(0,0,0,.35); padding: 1px 5px; border-radius: 4px; color: #fff; }
     .auth-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: #64748b; font-size: .76rem; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; }
     .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.12); }
 
-    /* Home Mode Grid & Instant Matches */
+    /* Wallet */
+    .wallet-hero { background: linear-gradient(135deg, #0f3460, #16213e); border: 1.5px solid rgba(241,196,15,.35); }
+    .wallet-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .wallet-bal-caption { font-size: .74rem; text-transform: uppercase; letter-spacing: .5px; color: #cbd5e1; font-weight: bold; margin-bottom: 4px; }
+    .wallet-bal-big { font-size: clamp(1.55rem, 6vw, 2.05rem); font-weight: bold; color: #f1c40f; line-height: 1.1; }
+    .wallet-hero-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .mode-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: .7rem; font-weight: bold; text-transform: uppercase; letter-spacing: .4px; border: 1px solid transparent; }
+    .mode-badge.sandbox { background: rgba(241,196,15,.16); border-color: rgba(241,196,15,.5); color: #fde68a; }
+    .mode-badge.live { background: rgba(46,204,113,.16); border-color: rgba(46,204,113,.5); color: #86efac; }
+    .mode-badge.off { background: rgba(231,76,60,.16); border-color: rgba(231,76,60,.5); color: #fca5a5; }
+    .wallet-limits-row { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.1); font-size: .77rem; color: #cbd5e1; line-height: 1.4; }
+    .wallet-config-warning { display: none; margin-bottom: 10px; padding: 9px 11px; border-radius: 8px; background: rgba(241,196,15,.12); border: 1px dashed rgba(241,196,15,.55); color: #fde68a; font-size: .79rem; line-height: 1.4; }
+    .wallet-config-warning code { background: rgba(0,0,0,.35); padding: 1px 4px; border-radius: 4px; color: #fff; }
+    .quick-amt-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .quick-amt-btn { padding: 5px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); background: #0f172a; color: #cbd5e1; font-size: .78rem; font-weight: bold; cursor: pointer; }
+    .quick-amt-btn:hover { border-color: #f1c40f; color: #fff; }
+
+    /* Live STK Push Polling Box */
+    .stk-live-box { display: none; margin-top: 12px; padding: 12px; border-radius: 10px; background: #0f172a; border: 1.5px solid rgba(59,130,246,.5); }
+    .stk-live-box.show { display: block; }
+    .stk-live-box.completed { border-color: #2ecc71; background: rgba(46,204,113,.1); }
+    .stk-live-box.failed { border-color: #e74c3c; background: rgba(231,76,60,.1); }
+    .stk-live-head { display: flex; align-items: center; gap: 9px; margin-bottom: 5px; }
+    .stk-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(147,197,253,.28); border-top-color: #60a5fa; animation: spin .85s linear infinite; flex-shrink: 0; }
+    .stk-spinner.hidden { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .stk-live-title { font-size: .9rem; font-weight: bold; color: #f8fafc; }
+    .stk-live-text { font-size: .81rem; color: #cbd5e1; line-height: 1.38; margin-bottom: 6px; }
+    .stk-live-meta { font-size: .73rem; color: #94a3b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-bottom: 8px; word-break: break-all; }
+    .stk-live-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .withdraw-hold-note { padding: 9px 11px; border-radius: 8px; background: rgba(15,52,96,.6); border: 1px solid rgba(147,197,253,.3); color: #cbd5e1; font-size: .79rem; line-height: 1.4; margin-bottom: 10px; }
+    .withdraw-pending-info { font-size: .76rem; color: #94a3b8; }
+
+    .wallet-toast { display: none; margin-bottom: 12px; padding: 9px 12px; border-radius: 9px; font-size: .82rem; font-weight: bold; }
+    .wallet-toast.show { display: block; }
+    .wallet-toast.success { background: rgba(46,204,113,.16); border: 1px solid #2ecc71; color: #86efac; }
+    .wallet-toast.error { background: rgba(231,76,60,.18); border: 1px solid #e74c3c; color: #ffb3ad; }
+    .wallet-toast.info { background: rgba(59,130,246,.16); border: 1px solid rgba(147,197,253,.5); color: #bfdbfe; }
+
+    /* Transaction History */
+    .history-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; background: #0f172a; padding: 4px; border-radius: 9px; margin-bottom: 12px; }
+    .history-tab { border: none; background: transparent; color: #94a3b8; font-size: .78rem; font-weight: bold; padding: 7px 4px; border-radius: 7px; cursor: pointer; }
+    .history-tab.active { background: #0f3460; color: #fff; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-empty { padding: 14px; text-align: center; border: 1px dashed rgba(255,255,255,.16); border-radius: 9px; color: #94a3b8; font-size: .82rem; }
+    .history-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0f172a; border: 1px solid rgba(255,255,255,.08); }
+    .history-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .history-title { font-size: .85rem; font-weight: bold; color: #f8fafc; word-break: break-word; }
+    .history-sub { font-size: .74rem; color: #94a3b8; line-height: 1.35; word-break: break-word; }
+    .history-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; text-align: right; }
+    .history-amt { font-size: .86rem; font-weight: bold; white-space: nowrap; }
+    .history-amt.pos { color: #6ee7b7; }
+    .history-amt.neg { color: #fca5a5; }
+    .history-amt.neutral { color: #cbd5e1; }
+    .status-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: .68rem; font-weight: bold; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; }
+    .status-pill.pending, .status-pill.processing, .status-pill.pending_review { background: rgba(241,196,15,.16); color: #fde68a; border: 1px solid rgba(241,196,15,.45); }
+    .status-pill.completed, .status-pill.approved { background: rgba(46,204,113,.16); color: #86efac; border: 1px solid rgba(46,204,113,.45); }
+    .status-pill.failed, .status-pill.rejected { background: rgba(231,76,60,.16); color: #fca5a5; border: 1px solid rgba(231,76,60,.45); }
+
+    /* Home Modes & Instant Matches */
     .mode-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     @media (min-width: 480px) { .mode-grid { grid-template-columns: 1fr 1fr; } }
     .mode-card { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1.5px solid rgba(255,255,255,.12); background: #16213e; color: #f8fafc; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
@@ -94,8 +166,7 @@
     .mode-live { font-size: .72rem; color: #93c5fd; background: rgba(59,130,246,.16); padding: 3px 8px; border-radius: 999px; font-weight: bold; }
     .mode-title { font-size: 1.12rem; font-weight: bold; }
     .mode-desc { font-size: .82rem; color: #a0aec0; line-height: 1.3; }
-    .mode-cta { margin-top: 4px; display: inline-block; align-self: flex-start; background: #e94560; color: #fff; font-size: .83rem; font-weight: bold; padding: 6px 12px; border-radius: 6px; }
-
+    .mode-cta { margin-top: 4px; display: inline-block; align-self: flex-start; background: #e94560; color: #fff; font-size: .82rem; font-weight: bold; padding: 6px 12px; border-radius: 6px; }
     .mode-filter-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
     .filter-pill { padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,.14); background: #16213e; color: #cbd5e1; font-size: .8rem; font-weight: bold; cursor: pointer; }
     .filter-pill.active { background: #0f3460; border-color: #93c5fd; color: #fff; }
@@ -128,7 +199,7 @@
     .stake-amount { font-size: .85rem; }
     .stake-action { font-size: .68rem; text-transform: uppercase; letter-spacing: .3px; }
 
-    /* Game Screen */
+    /* Game Screen & Board */
     #gameScreen { display: none; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
     .game-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: min(94vw, 480px); }
     #seatBar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -137,7 +208,6 @@
     .seat.active-turn { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,.6); }
     .seat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .dot-red { background: #e74c3c; } .dot-green { background: #2ecc71; } .dot-yellow { background: #f1c40f; } .dot-blue { background: #3498db; }
-
     .board-wrap { position: relative; width: min(94vw, 480px); height: min(94vw, 480px); }
     #board { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); width: 100%; height: 100%; background: #fff; border: 4px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
     #cornerLabels { position: absolute; inset: 4px; pointer-events: none; z-index: 4; }
@@ -166,7 +236,7 @@
     .opp-dice-cube { position: relative; width: var(--opp-die); height: var(--opp-die); transform-style: preserve-3d; transition: transform .22s cubic-bezier(.2,.8,.25,1); }
     .opp-dice-cube.rolling { transition: none; animation: diceSpin .68s linear infinite; }
 
-    /* Token Anim Layer */
+    /* Token Animation Layer & Overlays */
     #tokenAnimLayer { position: absolute; inset: 4px; pointer-events: none; z-index: 12; overflow: visible; }
     .flying-token { position: absolute; top: 0; left: 0; border-radius: 50%; border: 2px solid #222; box-shadow: 0 2px 4px rgba(0,0,0,.45); will-change: transform; }
     .flying-token.red-token { background: #c0392b; } .flying-token.green-token { background: #27ae60; } .flying-token.yellow-token { background: #d4ac0d; } .flying-token.blue-token { background: #2471a3; }
@@ -177,7 +247,6 @@
     .effect-ring.home-ring { border: 3px solid #f1c40f; box-shadow: 0 0 16px rgba(241,196,15,.95); animation-duration: .6s; }
     @keyframes effectRingPop { 0% { transform: translate(-50%,-50%) scale(.55); opacity: .95; } 100% { transform: translate(-50%,-50%) scale(1.95); opacity: 0; } }
 
-    /* Banners & Overlays */
     #threeSixesBanner { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(86%, 320px); padding: 16px 18px; border-radius: 14px; background: linear-gradient(145deg,rgba(192,57,43,.96),rgba(120,29,22,.96)); border: 2.5px solid #f1c40f; box-shadow: 0 12px 32px rgba(0,0,0,.65); z-index: 16; flex-direction: column; align-items: center; gap: 6px; text-align: center; pointer-events: none; }
     #threeSixesBanner.show { display: flex; animation: threeSixesShake .48s cubic-bezier(.2,.9,.3,1.2), threeSixesFade 2.8s ease forwards; }
     .sixes-row { display: inline-flex; gap: 8px; }
@@ -220,7 +289,6 @@
     #timerFill { height: 100%; width: 0%; background: #2ecc71; transition: width .1s linear, background-color .2s; }
     #timerFill.warning { background: #f39c12; }
     #timerFill.urgent { background: #e74c3c; }
-
     .dice-control { display: flex; flex-direction: column; align-items: center; gap: 7px; }
     .dice-btn { width: 80px; height: 80px; padding: 0; border-radius: 18px; border: 2px solid rgba(255,255,255,.12); background: #0f172a; display: flex; align-items: center; justify-content: center; cursor: pointer; }
     .dice-btn:disabled { cursor: not-allowed; opacity: .55; }
@@ -268,7 +336,6 @@
 </head>
 <body>
 
-  <!-- Lobby -->
   <div id="lobbyScreen">
     <div class="lobby-header">
       <div class="brand">
@@ -277,7 +344,7 @@
       </div>
       <div class="header-right">
         <button type="button" class="account-pill-btn" id="accountStripBtn">Sign In</button>
-        <div class="balance-pill"><span class="balance-label">Bal</span><span id="balanceValue">KES 0.00</span></div>
+        <button type="button" class="balance-pill" id="balancePillBtn" title="Open Wallet"><span class="balance-label">Bal</span><span id="balanceValue">KES 0.00</span></button>
         <button type="button" class="sound-btn" id="lobbySoundBtn">🔊 On</button>
         <div class="online-pill" id="totalOnlinePill">0 online</div>
       </div>
@@ -286,15 +353,22 @@
     <div class="lobby-nav" role="tablist">
       <button type="button" class="nav-tab active" id="tabHome" role="tab" aria-selected="true">Home</button>
       <button type="button" class="nav-tab" id="tabProfile" role="tab" aria-selected="false">Profile</button>
+      <button type="button" class="nav-tab" id="tabWallet" role="tab" aria-selected="false">Wallet</button>
       <button type="button" class="nav-tab" id="tabInstant" role="tab" aria-selected="false">
-        Instant Matches <span class="tab-badge" id="instantCountBadge">0</span>
+        <span class="long-label">Instant Matches</span><span class="short-label">Matches</span>
+        <span class="tab-badge" id="instantCountBadge">0</span>
       </button>
+    </div>
+
+    <div class="lobby-notice" id="lobbyNotice" role="alert">
+      <span id="lobbyNoticeText"></span>
+      <button type="button" class="lobby-notice-btn" id="lobbyNoticeAction">Open Wallet</button>
     </div>
 
     <!-- Home -->
     <section class="home-section" id="homeSection">
       <h2 class="section-title">Home</h2>
-      <p class="section-sub">Sign in with Google, set up your profile, pick a stake, and tap a mode to play.</p>
+      <p class="section-sub">Sign in with Google, top up your wallet via M-Pesa, pick a stake, and tap a mode to play.</p>
       <div class="player-setup">
         <span class="field-label">Account</span>
         <div class="identity-bar">
@@ -340,7 +414,7 @@
     <!-- Profile -->
     <section class="profile-section" id="profileSection">
       <h2 class="section-title">Profile</h2>
-      <p class="section-sub">Manage your account, username, password, and M-Pesa number.</p>
+      <p class="section-sub">Manage your account, username, password, and saved M-Pesa number.</p>
 
       <div id="profileSignedOut">
         <div class="profile-card">
@@ -374,7 +448,10 @@
             </div>
             <button type="button" class="secondary-btn" id="signOutBtn">Sign Out</button>
           </div>
-          <div class="profile-balance-row"><span>Wallet Balance</span><strong id="profileBalanceDisplay">KES 0.00</strong></div>
+          <div class="profile-balance-row">
+            <div><span>Wallet Balance: </span><strong id="profileBalanceDisplay">KES 0.00</strong></div>
+            <button type="button" class="identity-action-btn primary" id="profileOpenWalletBtn">Open Wallet</button>
+          </div>
         </div>
 
         <div class="profile-card">
@@ -401,7 +478,7 @@
 
         <div class="profile-card">
           <h3>M-Pesa Number <span class="saved-chip" id="mpesaSavedTag" style="display:none;">Saved</span></h3>
-          <p class="profile-card-sub">Kenyan M-Pesa number for future deposits and payouts (e.g. 0712345678).</p>
+          <p class="profile-card-sub">Default Kenyan M-Pesa number pre-filled for deposits and withdrawals (e.g. 0712345678).</p>
           <form class="form-stack" id="mpesaForm">
             <input class="form-input" id="mpesaInput" type="tel" inputmode="tel" maxlength="15" placeholder="0712345678 or 254712345678" />
             <div class="form-msg" id="mpesaMsg"></div>
@@ -414,10 +491,120 @@
       </div>
     </section>
 
+    <!-- Wallet -->
+    <section class="wallet-section" id="walletSection">
+      <h2 class="section-title">Wallet</h2>
+      <p class="section-sub">Deposit via M-Pesa STK Push (IntaSend), request withdrawals, and view your full ledger.</p>
+
+      <div id="walletSignedOut">
+        <div class="wallet-card">
+          <h3>Sign in to access your wallet</h3>
+          <p class="wallet-card-sub">Your balance, automatic M-Pesa deposits, and withdrawal requests are tied to your account.</p>
+          <button type="button" class="primary-btn" id="walletSignInBtn">Sign In to Continue</button>
+        </div>
+      </div>
+
+      <div id="walletSignedIn" style="display:none;">
+        <div class="wallet-toast" id="walletAlertToast" role="status"></div>
+
+        <div class="wallet-card wallet-hero">
+          <div class="wallet-hero-top">
+            <div>
+              <div class="wallet-bal-caption">Available Balance</div>
+              <div class="wallet-bal-big" id="walletBalanceBig">KES 0.00</div>
+            </div>
+            <div class="wallet-hero-actions">
+              <span class="mode-badge sandbox" id="walletModeBadge">Sandbox</span>
+              <button type="button" class="secondary-btn small" id="refreshWalletBtn">↻ Refresh</button>
+            </div>
+          </div>
+          <div class="wallet-limits-row" id="walletLimitsText">
+            Deposit: KES 10 – KES 150,000 • Withdraw: KES 50 – KES 50,000
+          </div>
+        </div>
+
+        <div class="wallet-card">
+          <h3>Deposit via M-Pesa <span class="mode-badge live" style="font-size:.66rem;">Auto STK Push</span></h3>
+          <p class="wallet-card-sub">Enter an amount and confirm the M-Pesa PIN prompt on your phone. Funds credit automatically after IntaSend verifies payment.</p>
+          <div class="wallet-config-warning" id="intasendMissingNote">
+            IntaSend is not configured yet. Add <code>INTASEND_SECRET_KEY</code> and <code>INTASEND_WEBHOOK_CHALLENGE</code> in Render Environment Variables to activate STK Push deposits.
+          </div>
+          <form class="form-stack" id="depositForm">
+            <div>
+              <label class="field-label" for="depositAmountInput">Deposit Amount (KES)</label>
+              <input class="form-input" id="depositAmountInput" type="number" inputmode="numeric" step="1" min="10" max="150000" placeholder="e.g. 100" required />
+            </div>
+            <div class="quick-amt-row" id="depositQuickRow">
+              <button type="button" class="quick-amt-btn" data-amount="100">KES 100</button>
+              <button type="button" class="quick-amt-btn" data-amount="250">KES 250</button>
+              <button type="button" class="quick-amt-btn" data-amount="500">KES 500</button>
+              <button type="button" class="quick-amt-btn" data-amount="1000">KES 1,000</button>
+              <button type="button" class="quick-amt-btn" data-amount="2000">KES 2,000</button>
+            </div>
+            <div>
+              <label class="field-label" for="depositPhoneInput">M-Pesa Phone Number</label>
+              <input class="form-input" id="depositPhoneInput" type="tel" inputmode="tel" maxlength="15" placeholder="0712345678" required />
+            </div>
+            <div class="form-msg" id="depositMsg"></div>
+            <button type="submit" class="primary-btn green" id="depositSubmitBtn">Send M-Pesa Prompt</button>
+          </form>
+
+          <div class="stk-live-box" id="depositLiveBox" aria-live="polite">
+            <div class="stk-live-head">
+              <span class="stk-spinner" id="depositLiveSpinner"></span>
+              <span class="stk-live-title" id="depositLiveTitle">Waiting for M-Pesa PIN...</span>
+            </div>
+            <div class="stk-live-text" id="depositLiveText">Check your phone and enter your M-Pesa PIN to complete the payment.</div>
+            <div class="stk-live-meta" id="depositLiveMeta"></div>
+            <div class="stk-live-actions">
+              <button type="button" class="secondary-btn small" id="depositCheckNowBtn">Check Status Now</button>
+              <button type="button" class="secondary-btn small" id="depositDismissBtn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wallet-card">
+          <h3>Withdraw to M-Pesa <span class="mode-badge sandbox" style="font-size:.66rem;">Manual Payout</span></h3>
+          <div class="withdraw-hold-note">
+            <strong>How it works:</strong> When you request a withdrawal, the amount is immediately <strong>held</strong> from your wallet and our team is notified to send your M-Pesa payout. If rejected, the full held amount is <strong>automatically refunded</strong> back to your balance.
+          </div>
+          <form class="form-stack" id="withdrawForm">
+            <div>
+              <label class="field-label" for="withdrawAmountInput">Withdrawal Amount (KES)</label>
+              <div class="input-with-btn">
+                <input class="form-input" id="withdrawAmountInput" type="number" inputmode="numeric" step="1" min="50" max="50000" placeholder="e.g. 200" required />
+                <button type="button" class="secondary-btn" id="withdrawMaxBtn">Max</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="withdrawPhoneInput">Receiving M-Pesa Number</label>
+              <input class="form-input" id="withdrawPhoneInput" type="tel" inputmode="tel" maxlength="15" placeholder="0712345678" required />
+            </div>
+            <div class="withdraw-pending-info" id="withdrawPendingNote">Pending withdrawal requests: 0 / 3</div>
+            <div class="form-msg" id="withdrawMsg"></div>
+            <button type="submit" class="primary-btn" id="withdrawSubmitBtn">Request Withdrawal (Hold Funds)</button>
+          </form>
+        </div>
+
+        <div class="wallet-card">
+          <h3>Transaction History</h3>
+          <p class="wallet-card-sub">Track every deposit, withdrawal hold, payout decision, match fee, and win.</p>
+          <div class="history-tabs" role="tablist">
+            <button type="button" class="history-tab active" id="historyTabAll" role="tab" aria-selected="true">All Activity</button>
+            <button type="button" class="history-tab" id="historyTabDeposits" role="tab" aria-selected="false">Deposits</button>
+            <button type="button" class="history-tab" id="historyTabWithdrawals" role="tab" aria-selected="false">Withdrawals</button>
+          </div>
+          <div class="history-list" id="walletHistoryList">
+            <div class="history-empty">No wallet transactions yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Instant Matches -->
     <section class="instant-section" id="instantSection">
       <h2 class="section-title">Instant Matches</h2>
-      <p class="section-sub" id="instantSubtitle">Choose a waiting player to join, or host your own fresh match.</p>
+      <p class="section-sub">Choose a waiting player to join, or host your own fresh match.</p>
       <div class="identity-bar">
         <div class="identity-text" id="instantIdentityText">Sign in to join or host a table.</div>
         <button type="button" class="identity-action-btn primary" id="instantIdentityBtn">Sign In</button>
@@ -580,6 +767,8 @@
     const YARD_EXIT_MS = 230;
     const CAPTURE_RETURN_MS = 340;
     const POST_DICE_DELAY_MS = 140;
+    const DEPOSIT_POLL_INTERVAL_MS = 4500;
+    const DEPOSIT_MAX_POLLS = 36;
 
     const DICE_ROT = {
       1: 'rotateX(0deg) rotateY(0deg)',
@@ -626,18 +815,24 @@
     const SAFE_CELLS = new Set(['6-1','1-8','8-13','13-6','2-6','6-12','12-8','8-2']);
 
     function buildDiceFacesMarkup() {
-      return `
-        <span class="dice-face face-1"><span class="pip red-pip p-c"></span></span>
-        <span class="dice-face face-2"><span class="pip p-tr"></span><span class="pip p-bl"></span></span>
-        <span class="dice-face face-3"><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span></span>
-        <span class="dice-face face-4"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>
-        <span class="dice-face face-5"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>
-        <span class="dice-face face-6"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-ml"></span><span class="pip p-mr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>`;
+      return '<span class="dice-face face-1"><span class="pip red-pip p-c"></span></span>' +
+        '<span class="dice-face face-2"><span class="pip p-tr"></span><span class="pip p-bl"></span></span>' +
+        '<span class="dice-face face-3"><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span></span>' +
+        '<span class="dice-face face-4"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>' +
+        '<span class="dice-face face-5"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-c"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>' +
+        '<span class="dice-face face-6"><span class="pip p-tl"></span><span class="pip p-tr"></span><span class="pip p-ml"></span><span class="pip p-mr"></span><span class="pip p-bl"></span><span class="pip p-br"></span></span>';
     }
     $('diceCube').innerHTML = buildDiceFacesMarkup();
 
     /* State */
     let currentUser = null, googleClientId = '', googleInitialized = false, pendingAuthAction = null;
+    let commissionPercent = 10, intasendReady = false, intasendMode = 'sandbox';
+    let walletLimits = { minDeposit: 10, maxDeposit: 150000, minWithdraw: 50, maxWithdraw: 50000, maxPendingWithdrawals: 3 };
+    let walletData = { deposits: [], withdrawals: [], ledger: [] };
+    let activeHistoryTab = 'all', activeTab = 'home';
+    let activeDepositId = null, depositPollTimer = null, depositPollCount = 0;
+    let lobbyNoticeTimer = null, walletToastTimer = null;
+
     let inRoom = false, myColor = null, myRoomId = null, myMode = 2, myName = '';
     let selectedFee = 50, instantModeFilter = 'all';
     let latestOpenMatches = { twoPlayer: [], fourPlayer: [] };
@@ -648,32 +843,44 @@
     let lastSeenRollSeq = null, lastSeenThreeSixesSeq = null, threeSixesTimer = null;
     let isDiceRolling = false, activeRollingColor = null, myLastRoll = 1;
     let opponentLastRolls = {}, opponentDiceEls = {}, rollFinishTimer = null;
-    let landedPopTimer = null, pendingStateUpdate = null, latestAppliedState = null;
+    let landedPopTimer = null, pendingStateUpdate = null;
     let activeAnim = null, animSeq = 0;
     const effectRingTimers = new Set();
 
-    function calcWin(fee, mode) { return Math.round(fee * mode * 0.9); }
-    function formatMoney(val, cur = 'KES') {
-      return `${cur} ${Number(val || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    }
-    function formatDisplayMpesa(raw) {
-      return raw && raw.startsWith('254') && raw.length === 12 ? `0${raw.slice(3)}` : (raw || '');
+    const calcWin = (fee, mode) => Math.round(fee * mode * (1 - commissionPercent / 100));
+    const formatMoney = (val, cur = 'KES') => `${cur} ${Number(val || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formatWholeKes = (val) => `KES ${Number(val || 0).toLocaleString('en-KE')}`;
+    const formatDisplayMpesa = (raw) => (raw && raw.startsWith('254') && raw.length === 12 ? `0${raw.slice(3)}` : (raw || ''));
+    function formatDateShort(iso) {
+      try { return new Date(iso).toLocaleString('en-KE', { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      catch { return ''; }
     }
     function updateBalanceUI(val, cur = 'KES') {
       const txt = formatMoney(val, cur);
-      $('balanceValue').textContent = txt;
-      $('gameBalanceValue').textContent = txt;
-      $('profileBalanceDisplay').textContent = txt;
+      ['balanceValue', 'gameBalanceValue', 'profileBalanceDisplay', 'walletBalanceBig'].forEach((id) => { $(id).textContent = txt; });
     }
     function setFormMsg(el, text, type = '') {
       el.textContent = text || '';
       el.className = text ? `form-msg ${type}` : 'form-msg';
     }
+    function showLobbyNotice(msg, showWalletBtn = false) {
+      $('lobbyNoticeText').textContent = msg || '';
+      $('lobbyNoticeAction').style.display = showWalletBtn ? 'inline-block' : 'none';
+      $('lobbyNotice').classList.add('show');
+      if (lobbyNoticeTimer) clearTimeout(lobbyNoticeTimer);
+      lobbyNoticeTimer = setTimeout(() => $('lobbyNotice').classList.remove('show'), 6500);
+    }
     function showInstantNotice(msg) {
       const el = $('instantNotice');
       el.textContent = msg; el.style.display = 'block';
       if (noticeTimer) clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+      noticeTimer = setTimeout(() => { el.style.display = 'none'; }, 4800);
+    }
+    function showWalletToast(msg, type = 'info') {
+      const el = $('walletAlertToast');
+      el.textContent = msg; el.className = `wallet-toast show ${type}`;
+      if (walletToastTimer) clearTimeout(walletToastTimer);
+      walletToastTimer = setTimeout(() => { el.className = 'wallet-toast'; }, 5500);
     }
 
     /* Web Audio */
@@ -701,8 +908,7 @@
     }
     function playTone(freq, dur, delay = 0, vol = 0.22, type = 'triangle') {
       withAudio((ctx) => {
-        const t = ctx.currentTime + delay;
-        const osc = ctx.createOscillator(), g = ctx.createGain();
+        const t = ctx.currentTime + delay, osc = ctx.createOscillator(), g = ctx.createGain();
         osc.type = type; osc.frequency.setValueAtTime(freq, t);
         g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
         osc.connect(g); g.connect(ctx.destination); osc.start(t); osc.stop(t + dur + 0.02);
@@ -720,16 +926,16 @@
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
       n.connect(f); f.connect(g); g.connect(ctx.destination); n.start(t); n.stop(t + 0.048);
     }
-    function playDiceRollSound() { withAudio((ctx) => { const s = ctx.currentTime + 0.01; [0,.06,.12,.19,.27,.36,.46,.57].forEach((d,i) => clack(ctx, s + d, 0.26 - i * 0.018)); }); }
-    function playDiceLandSound() { withAudio((ctx) => clack(ctx, ctx.currentTime + 0.005, 0.25)); }
-    function playHopSound(i = 0) { playTone(430 + Math.min(6, i) * 32, 0.05, 0, 0.18, 'triangle'); }
-    function playYardExitSound() { playTone(520, 0.1, 0, 0.2, 'sine'); }
-    function playCaptureSound() { playTone(210, 0.15, 0, 0.25, 'sawtooth'); playTone(120, 0.24, 0.08, 0.2, 'triangle'); }
-    function playHomeSound() { [523,659,784,1046].forEach((f,i) => playTone(f, 0.16 + i * 0.05, i * 0.09, 0.22)); }
-    function playBuzzerSound() { playTone(155, 0.18, 0.08, 0.15, 'sawtooth'); playTone(140, 0.34, 0.3, 0.17, 'square'); }
-    function playCountdownTick(s) { playTone(s === 1 ? 784 : s === 2 ? 659 : 523, 0.18, 0, 0.24); }
-    function playGoSound() { playTone(1046, 0.32, 0, 0.24); playTone(1568, 0.38, 0.1, 0.18, 'sine'); }
-    function playResultSound(win) { win ? [523,659,784].forEach((f,i)=>playTone(f,0.2,i*0.11,0.22)) : (playTone(349,0.18,0,0.18), playTone(262,0.3,0.16,0.18)); }
+    const playDiceRollSound = () => withAudio((ctx) => { const s = ctx.currentTime + 0.01; [0,.06,.12,.19,.27,.36,.46,.57].forEach((d,i) => clack(ctx, s + d, 0.26 - i * 0.018)); });
+    const playDiceLandSound = () => withAudio((ctx) => clack(ctx, ctx.currentTime + 0.005, 0.25));
+    const playHopSound = (i = 0) => playTone(430 + Math.min(6, i) * 32, 0.05, 0, 0.18, 'triangle');
+    const playYardExitSound = () => playTone(520, 0.1, 0, 0.2, 'sine');
+    const playCaptureSound = () => { playTone(210, 0.15, 0, 0.25, 'sawtooth'); playTone(120, 0.24, 0.08, 0.2, 'triangle'); };
+    const playHomeSound = () => [523,659,784,1046].forEach((f,i) => playTone(f, 0.16 + i * 0.05, i * 0.09, 0.22));
+    const playBuzzerSound = () => { playTone(155, 0.18, 0.08, 0.15, 'sawtooth'); playTone(140, 0.34, 0.3, 0.17, 'square'); };
+    const playCountdownTick = (s) => playTone(s === 1 ? 784 : s === 2 ? 659 : 523, 0.18, 0, 0.24);
+    const playGoSound = () => { playTone(1046, 0.32, 0, 0.24); playTone(1568, 0.38, 0.1, 0.18, 'sine'); };
+    const playResultSound = (win) => win ? [523,659,784].forEach((f,i) => playTone(f,0.2,i*0.11,0.22)) : (playTone(349,0.18,0,0.18), playTone(262,0.3,0.16,0.18));
     function toggleSound() {
       soundEnabled = !soundEnabled;
       try { localStorage.setItem('ludoSoundMuted', soundEnabled ? '0' : '1'); } catch (e) {}
@@ -741,25 +947,27 @@
     document.addEventListener('pointerdown', unlockAudio, { passive: true });
     syncSoundBtns();
 
-    /* Auth & Profile */
+    /* API Helpers */
+    async function apiGet(url) {
+      const res = await fetch(url, { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed.');
+      return data;
+    }
     async function apiPost(url, body) {
       const res = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin', body: JSON.stringify(body || {})
       });
-      let data = {};
-      try { data = await res.json(); } catch (e) {}
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Request failed.');
       return data;
     }
-
     function reconnectSocketForAuth(onReady) {
       if (inRoom) { if (onReady) onReady(); return; }
       if (typeof onReady === 'function') socket.once('connect', onReady);
-      socket.disconnect();
-      socket.connect();
+      socket.disconnect(); socket.connect();
     }
-
     function openAuthModal(msg, afterFn = null) {
       pendingAuthAction = afterFn;
       $('authModalMsg').textContent = msg || 'Sign in directly with Google to start playing. You will create a username and password right after.';
@@ -767,14 +975,220 @@
       $('authModal').classList.add('show');
       renderGoogleButtons();
     }
-    function closeAuthModal() { $('authModal').classList.remove('show'); }
-
+    const closeAuthModal = () => $('authModal').classList.remove('show');
     function requireAuth(action, msg) {
       if (!currentUser) { openAuthModal(msg || 'Please sign in with Google before playing.', action); return false; }
       if (!currentUser.profileComplete) { pendingAuthAction = action; syncAuthUI(); return false; }
       return true;
     }
 
+    /* Wallet UI Sync & Polling */
+    function syncWalletConfigUI() {
+      const badge = $('walletModeBadge');
+      if (!intasendReady) {
+        badge.textContent = 'Not Setup'; badge.className = 'mode-badge off';
+        $('intasendMissingNote').style.display = 'block'; $('depositSubmitBtn').disabled = true;
+      } else if (intasendMode === 'live') {
+        badge.textContent = 'Live M-Pesa'; badge.className = 'mode-badge live';
+        $('intasendMissingNote').style.display = 'none'; $('depositSubmitBtn').disabled = false;
+      } else {
+        badge.textContent = 'Sandbox Test'; badge.className = 'mode-badge sandbox';
+        $('intasendMissingNote').style.display = 'none'; $('depositSubmitBtn').disabled = false;
+      }
+      $('depositAmountInput').min = String(walletLimits.minDeposit);
+      $('depositAmountInput').max = String(walletLimits.maxDeposit);
+      $('withdrawAmountInput').min = String(walletLimits.minWithdraw);
+      $('withdrawAmountInput').max = String(walletLimits.maxWithdraw);
+      $('walletLimitsText').textContent =
+        `Deposit: ${formatWholeKes(walletLimits.minDeposit)} – ${formatWholeKes(walletLimits.maxDeposit)} • Withdraw: ${formatWholeKes(walletLimits.minWithdraw)} – ${formatWholeKes(walletLimits.maxWithdraw)}`;
+    }
+    function syncPhoneInputs(mpesaNumber, force = false) {
+      const display = formatDisplayMpesa(mpesaNumber);
+      if (!display) return;
+      if (force || !$('depositPhoneInput').value.trim()) $('depositPhoneInput').value = display;
+      if (force || !$('withdrawPhoneInput').value.trim()) $('withdrawPhoneInput').value = display;
+    }
+    function stopDepositPolling() {
+      if (depositPollTimer) { clearTimeout(depositPollTimer); depositPollTimer = null; }
+      depositPollCount = 0;
+    }
+    function showDepositLiveBox(dep, isPolling = false) {
+      if (!dep) { $('depositLiveBox').className = 'stk-live-box'; return; }
+      activeDepositId = dep.id;
+      const box = $('depositLiveBox');
+      box.className = `stk-live-box show ${dep.status === 'completed' ? 'completed' : dep.status === 'failed' ? 'failed' : ''}`;
+      $('depositLiveSpinner').classList.toggle('hidden', !(isPolling && (dep.status === 'pending' || dep.status === 'processing')));
+      $('depositCheckNowBtn').style.display = (dep.status === 'pending' || dep.status === 'processing') ? 'inline-block' : 'none';
+
+      if (dep.status === 'completed') {
+        $('depositLiveTitle').textContent = `Deposit Confirmed — ${formatWholeKes(dep.amount)}`;
+        $('depositLiveText').textContent = dep.providerRef
+          ? `Payment verified (M-Pesa Ref: ${dep.providerRef}). Your wallet balance has been updated.`
+          : 'Payment verified. Your wallet balance has been updated.';
+      } else if (dep.status === 'failed') {
+        $('depositLiveTitle').textContent = `Deposit Failed — ${formatWholeKes(dep.amount)}`;
+        $('depositLiveText').textContent = dep.statusMessage || 'Payment failed or was cancelled. No funds were credited.';
+      } else if (dep.status === 'processing') {
+        $('depositLiveTitle').textContent = `Verifying ${formatWholeKes(dep.amount)} payment...`;
+        $('depositLiveText').textContent = dep.statusMessage || 'Waiting for M-Pesa confirmation from IntaSend...';
+      } else {
+        $('depositLiveTitle').textContent = `Waiting for M-Pesa PIN (${formatWholeKes(dep.amount)})`;
+        $('depositLiveText').textContent = dep.statusMessage || 'Check your phone and enter your M-Pesa PIN to complete the deposit.';
+      }
+      $('depositLiveMeta').textContent = `Ref: ${dep.apiRef} • Phone: ${formatDisplayMpesa(dep.phone)}${dep.providerRef ? ` • M-Pesa: ${dep.providerRef}` : ''}`;
+    }
+    function scheduleDepositPoll(depositId) {
+      if (depositPollTimer) clearTimeout(depositPollTimer);
+      depositPollTimer = setTimeout(() => { depositPollCount += 1; checkDepositStatus(depositId, true); }, DEPOSIT_POLL_INTERVAL_MS);
+    }
+    function startDepositPolling(dep) {
+      stopDepositPolling();
+      activeDepositId = dep.id;
+      showDepositLiveBox(dep, true);
+      scheduleDepositPoll(dep.id);
+    }
+    async function checkDepositStatus(depositId, fromAutoPoll = false) {
+      if (!depositId || !currentUser) return;
+      try {
+        const data = await apiGet(`/api/wallet/deposits/${encodeURIComponent(depositId)}/status`);
+        if (typeof data.balance === 'number') { currentUser.balance = data.balance; updateBalanceUI(data.balance, 'KES'); }
+        const dep = data.deposit;
+        if (!dep) return;
+        if (activeDepositId === dep.id) {
+          if (dep.status === 'completed') {
+            stopDepositPolling(); showDepositLiveBox(dep, false);
+            playTone(784, 0.14, 0, 0.2); playTone(1046, 0.2, 0.11, 0.2); loadWallet(); return;
+          }
+          if (dep.status === 'failed') { stopDepositPolling(); showDepositLiveBox(dep, false); loadWallet(); return; }
+          showDepositLiveBox(dep, fromAutoPoll && depositPollCount < DEPOSIT_MAX_POLLS);
+        }
+        if (fromAutoPoll && (dep.status === 'pending' || dep.status === 'processing')) {
+          if (depositPollCount < DEPOSIT_MAX_POLLS) scheduleDepositPoll(depositId);
+          else {
+            showDepositLiveBox(dep, false);
+            $('depositLiveText').textContent = 'Still waiting for confirmation. If you entered your PIN, tap "Check Status Now"—our server also re-checks automatically every minute.';
+          }
+        } else if (!fromAutoPoll) loadWallet();
+      } catch (err) {
+        if (fromAutoPoll && depositPollCount < DEPOSIT_MAX_POLLS) scheduleDepositPoll(depositId);
+        else setFormMsg($('depositMsg'), err.message || 'Could not check deposit status.', 'error');
+      }
+    }
+
+    const ledgerTypeLabel = (t) => ({
+      deposit: 'M-Pesa Deposit', withdrawal_hold: 'Withdrawal Hold', withdrawal_approved: 'Withdrawal Paid',
+      withdrawal_refund: 'Withdrawal Refund', match_entry: 'Match Entry Fee', match_win: 'Match Win',
+      match_refund: 'Match Refund', commission: 'Platform Fee'
+    }[t] || t);
+    const statusLabel = (s) => ({
+      pending: 'Pending', processing: 'Processing', completed: 'Completed', failed: 'Failed',
+      pending_review: 'Pending Review', approved: 'Paid', rejected: 'Refunded'
+    }[s] || s);
+
+    function makeEmptyHistory(text) {
+      const e = document.createElement('div'); e.className = 'history-empty'; e.textContent = text; return e;
+    }
+    function renderWalletHistory() {
+      const list = $('walletHistoryList'); list.innerHTML = '';
+      if (activeHistoryTab === 'deposits') {
+        const deps = walletData.deposits || [];
+        if (!deps.length) { list.appendChild(makeEmptyHistory('No deposits yet. Use the form above to top up via M-Pesa.')); return; }
+        deps.forEach((d) => {
+          const item = document.createElement('div'); item.className = 'history-item';
+          const left = document.createElement('div'); left.className = 'history-left';
+          const title = document.createElement('div'); title.className = 'history-title'; title.textContent = `${d.apiRef} • ${formatDisplayMpesa(d.phone)}`;
+          const sub = document.createElement('div'); sub.className = 'history-sub';
+          sub.textContent = [formatDateShort(d.createdAt), d.providerRef ? `M-Pesa: ${d.providerRef}` : d.statusMessage].filter(Boolean).join(' • ');
+          left.append(title, sub);
+          const right = document.createElement('div'); right.className = 'history-right';
+          const amt = document.createElement('div'); amt.className = `history-amt ${d.status === 'completed' ? 'pos' : 'neutral'}`;
+          amt.textContent = `${d.status === 'completed' ? '+' : ''}${formatWholeKes(d.amount)}`;
+          const badge = document.createElement('span'); badge.className = `status-pill ${d.status}`; badge.textContent = statusLabel(d.status);
+          right.append(amt, badge);
+          if (d.status === 'pending' || d.status === 'processing') {
+            const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'secondary-btn small'; btn.textContent = 'Check';
+            btn.addEventListener('click', () => { activeDepositId = d.id; showDepositLiveBox(d, true); checkDepositStatus(d.id, false); });
+            right.appendChild(btn);
+          }
+          item.append(left, right); list.appendChild(item);
+        });
+        return;
+      }
+      if (activeHistoryTab === 'withdrawals') {
+        const wds = walletData.withdrawals || [];
+        if (!wds.length) { list.appendChild(makeEmptyHistory('No withdrawal requests yet.')); return; }
+        wds.forEach((w) => {
+          const item = document.createElement('div'); item.className = 'history-item';
+          const left = document.createElement('div'); left.className = 'history-left';
+          const title = document.createElement('div'); title.className = 'history-title'; title.textContent = `${w.shortCode} • ${formatDisplayMpesa(w.phone)}`;
+          const sub = document.createElement('div'); sub.className = 'history-sub';
+          sub.textContent = [formatDateShort(w.createdAt), w.status === 'pending_review' ? 'Funds held — awaiting manual M-Pesa payout' : w.adminNote].filter(Boolean).join(' • ');
+          left.append(title, sub);
+          const right = document.createElement('div'); right.className = 'history-right';
+          const amt = document.createElement('div'); amt.className = `history-amt ${w.status === 'rejected' ? 'pos' : 'neg'}`;
+          amt.textContent = `${w.status === 'rejected' ? '+' : '-'}${formatWholeKes(w.amount)}`;
+          const badge = document.createElement('span'); badge.className = `status-pill ${w.status}`; badge.textContent = statusLabel(w.status);
+          right.append(amt, badge); item.append(left, right); list.appendChild(item);
+        });
+        return;
+      }
+      const ledger = walletData.ledger || [];
+      if (!ledger.length) { list.appendChild(makeEmptyHistory('No wallet activity yet.')); return; }
+      ledger.forEach((row) => {
+        const item = document.createElement('div'); item.className = 'history-item';
+        const left = document.createElement('div'); left.className = 'history-left';
+        const title = document.createElement('div'); title.className = 'history-title'; title.textContent = ledgerTypeLabel(row.type);
+        const sub = document.createElement('div'); sub.className = 'history-sub';
+        sub.textContent = [formatDateShort(row.createdAt), row.description].filter(Boolean).join(' • ');
+        left.append(title, sub);
+        const right = document.createElement('div'); right.className = 'history-right';
+        const amt = document.createElement('div');
+        if (row.amount > 0) { amt.className = 'history-amt pos'; amt.textContent = `+${formatWholeKes(row.amount)}`; }
+        else if (row.amount < 0) { amt.className = 'history-amt neg'; amt.textContent = `-${formatWholeKes(Math.abs(row.amount))}`; }
+        else { amt.className = 'history-amt neutral'; amt.textContent = 'Confirmed'; }
+        right.appendChild(amt);
+        if (typeof row.balanceAfter === 'number') {
+          const bal = document.createElement('div'); bal.className = 'history-sub'; bal.textContent = `Bal: ${formatWholeKes(row.balanceAfter)}`;
+          right.appendChild(bal);
+        }
+        item.append(left, right); list.appendChild(item);
+      });
+    }
+    function updateWithdrawPendingCounter() {
+      const pending = (walletData.withdrawals || []).filter((w) => w.status === 'pending_review').length;
+      const maxP = walletLimits.maxPendingWithdrawals || 3;
+      $('withdrawPendingNote').textContent = `Pending withdrawal requests: ${pending} / ${maxP}`;
+      $('withdrawSubmitBtn').disabled = pending >= maxP;
+    }
+    async function loadWallet() {
+      if (!currentUser || !currentUser.profileComplete) return;
+      try {
+        const data = await apiGet('/api/wallet');
+        intasendReady = Boolean(data.intasendReady);
+        intasendMode = data.intasendMode || 'sandbox';
+        if (data.limits) walletLimits = { ...walletLimits, ...data.limits };
+        if (typeof data.balance === 'number') { currentUser.balance = data.balance; updateBalanceUI(data.balance, data.currency || 'KES'); }
+        if (data.mpesaNumber) { currentUser.mpesaNumber = data.mpesaNumber; syncPhoneInputs(data.mpesaNumber, false); }
+        walletData = {
+          deposits: Array.isArray(data.deposits) ? data.deposits : [],
+          withdrawals: Array.isArray(data.withdrawals) ? data.withdrawals : [],
+          ledger: Array.isArray(data.ledger) ? data.ledger : []
+        };
+        syncWalletConfigUI(); updateWithdrawPendingCounter(); renderWalletHistory();
+        if (!activeDepositId && !depositPollTimer) {
+          const recentPending = walletData.deposits.find((d) => {
+            if (d.status !== 'pending' && d.status !== 'processing') return false;
+            const ageMs = Date.now() - new Date(d.createdAt).getTime();
+            return ageMs >= 0 && ageMs < 10 * 60 * 1000;
+          });
+          if (recentPending) startDepositPolling(recentPending);
+        }
+      } catch (err) {
+        showWalletToast(err.message || 'Could not load wallet.', 'error');
+      }
+    }
+
+    /* Auth UI */
     function syncAuthUI() {
       const strip = $('accountStripBtn'), hTxt = $('homeIdentityText'), hBtn = $('homeIdentityBtn');
       const iTxt = $('instantIdentityText'), iBtn = $('instantIdentityBtn');
@@ -783,13 +1197,16 @@
         hTxt.textContent = 'Not signed in — sign in with Google to start playing.'; hBtn.textContent = 'Sign In'; hBtn.className = 'identity-action-btn primary';
         iTxt.textContent = 'Sign in to join or host a table.'; iBtn.textContent = 'Sign In'; iBtn.className = 'identity-action-btn primary';
         $('profileSignedOut').style.display = 'block'; $('profileSignedIn').style.display = 'none';
-        $('setupModal').classList.remove('show'); renderGoogleButtons(); return;
+        $('walletSignedOut').style.display = 'block'; $('walletSignedIn').style.display = 'none';
+        $('setupModal').classList.remove('show');
+        stopDepositPolling(); renderGoogleButtons(); return;
       }
       if (!currentUser.profileComplete) {
         strip.textContent = 'Finish Setup'; strip.classList.remove('signed-in');
         hTxt.textContent = 'Almost ready — create your username and password.'; hBtn.textContent = 'Finish Setup'; hBtn.className = 'identity-action-btn primary';
         iTxt.textContent = 'Finish creating your username & password to play.'; iBtn.textContent = 'Finish Setup'; iBtn.className = 'identity-action-btn primary';
         $('profileSignedOut').style.display = 'block'; $('profileSignedIn').style.display = 'none';
+        $('walletSignedOut').style.display = 'block'; $('walletSignedIn').style.display = 'none';
         closeAuthModal();
         $('setupEmailText').textContent = currentUser.email || 'your Google account';
         if (!$('setupUsernameInput').value && currentUser.emailName) {
@@ -798,7 +1215,6 @@
         }
         setFormMsg($('setupMsg'), ''); $('setupModal').classList.add('show'); renderGoogleButtons(); return;
       }
-
       $('setupModal').classList.remove('show');
       const tag = `@${currentUser.username}`;
       strip.textContent = tag; strip.classList.add('signed-in');
@@ -806,15 +1222,13 @@
       hBtn.textContent = 'Edit Profile'; hBtn.className = 'identity-action-btn';
       iTxt.innerHTML = ''; const is = document.createElement('span'); is.textContent = 'Playing as '; const ib = document.createElement('strong'); ib.textContent = tag; iTxt.append(is, ib);
       iBtn.textContent = 'Profile'; iBtn.className = 'identity-action-btn';
-
       $('profileSignedOut').style.display = 'none'; $('profileSignedIn').style.display = 'block';
-      $('profileUsernameDisplay').textContent = tag;
-      $('profileEmailDisplay').textContent = currentUser.email || '';
+      $('walletSignedOut').style.display = 'none'; $('walletSignedIn').style.display = 'block';
+      $('profileUsernameDisplay').textContent = tag; $('profileEmailDisplay').textContent = currentUser.email || '';
       $('newUsernameInput').value = currentUser.username || '';
       const dispMpesa = formatDisplayMpesa(currentUser.mpesaNumber);
-      $('mpesaInput').value = dispMpesa;
-      $('mpesaSavedTag').style.display = dispMpesa ? 'inline-block' : 'none';
-
+      $('mpesaInput').value = dispMpesa; $('mpesaSavedTag').style.display = dispMpesa ? 'inline-block' : 'none';
+      syncPhoneInputs(currentUser.mpesaNumber, false);
       const av = $('profileAvatar'); av.innerHTML = '';
       const initial = (currentUser.username || currentUser.email || 'P').charAt(0).toUpperCase();
       if (currentUser.picture && currentUser.picture.startsWith('https://')) {
@@ -822,23 +1236,78 @@
         img.onerror = () => { av.textContent = initial; }; av.appendChild(img);
       } else av.textContent = initial;
       updateBalanceUI(currentUser.balance || 0, currentUser.currency || 'KES');
+      syncWalletConfigUI();
     }
 
+    /* Wallet Event Handlers */
+    $('refreshWalletBtn').addEventListener('click', () => loadWallet());
+    $('walletSignInBtn').addEventListener('click', () => { if (!currentUser) openAuthModal('Sign in with Google to use your Wallet.'); else syncAuthUI(); });
+    $('profileOpenWalletBtn').addEventListener('click', () => switchTab('wallet'));
+    $('balancePillBtn').addEventListener('click', () => switchTab('wallet'));
+    $('lobbyNoticeAction').addEventListener('click', () => { $('lobbyNotice').classList.remove('show'); switchTab('wallet'); });
+    $('depositQuickRow').addEventListener('click', (e) => {
+      const btn = e.target.closest('.quick-amt-btn');
+      if (btn) $('depositAmountInput').value = btn.dataset.amount;
+    });
+    $('withdrawMaxBtn').addEventListener('click', () => {
+      if (!currentUser) return;
+      const maxVal = Math.min(Math.floor(Number(currentUser.balance || 0)), walletLimits.maxWithdraw || 50000);
+      $('withdrawAmountInput').value = maxVal > 0 ? String(maxVal) : '';
+    });
+    $('depositForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); setFormMsg($('depositMsg'), '');
+      if (!requireAuth(() => switchTab('wallet'), 'Sign in first to deposit via M-Pesa.')) return;
+      const btn = $('depositSubmitBtn'), orig = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Sending prompt...';
+      try {
+        const data = await apiPost('/api/wallet/deposit', { amount: Number($('depositAmountInput').value), phone: $('depositPhoneInput').value.trim() });
+        setFormMsg($('depositMsg'), data.message || 'Check your phone for the M-Pesa PIN prompt.', 'info');
+        if (data.deposit) { startDepositPolling(data.deposit); loadWallet(); }
+      } catch (err) { setFormMsg($('depositMsg'), err.message || 'Deposit request failed.', 'error'); }
+      finally { btn.disabled = !intasendReady; btn.textContent = orig; }
+    });
+    $('depositCheckNowBtn').addEventListener('click', () => { if (activeDepositId) checkDepositStatus(activeDepositId, false); });
+    $('depositDismissBtn').addEventListener('click', () => { stopDepositPolling(); activeDepositId = null; $('depositLiveBox').className = 'stk-live-box'; });
+    $('withdrawForm').addEventListener('submit', async (e) => {
+      e.preventDefault(); setFormMsg($('withdrawMsg'), '');
+      if (!requireAuth(() => switchTab('wallet'), 'Sign in first to request a withdrawal.')) return;
+      const btn = $('withdrawSubmitBtn'), orig = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Submitting...';
+      try {
+        const data = await apiPost('/api/wallet/withdraw', { amount: Number($('withdrawAmountInput').value), phone: $('withdrawPhoneInput').value.trim() });
+        if (typeof data.balance === 'number') { currentUser.balance = data.balance; updateBalanceUI(data.balance, 'KES'); }
+        $('withdrawAmountInput').value = '';
+        setFormMsg($('withdrawMsg'), data.notified === false ? `${data.message} (Saved safely for manual admin review.)` : data.message, 'success');
+        loadWallet();
+      } catch (err) { setFormMsg($('withdrawMsg'), err.message || 'Withdrawal request failed.', 'error'); }
+      finally { btn.textContent = orig; updateWithdrawPendingCounter(); }
+    });
+    function switchHistoryTab(tab) {
+      activeHistoryTab = tab;
+      ['All', 'Deposits', 'Withdrawals'].forEach((name) => {
+        const key = name.toLowerCase(), el = $(`historyTab${name}`);
+        el.classList.toggle('active', tab === key); el.setAttribute('aria-selected', String(tab === key));
+      });
+      renderWalletHistory();
+    }
+    $('historyTabAll').addEventListener('click', () => switchHistoryTab('all'));
+    $('historyTabDeposits').addEventListener('click', () => switchHistoryTab('deposits'));
+    $('historyTabWithdrawals').addEventListener('click', () => switchHistoryTab('withdrawals'));
+
+    /* Google Sign-In & Profile Handlers */
     async function handleGoogleCredential(response) {
       if (!response || !response.credential) return;
       try {
         const data = await apiPost('/api/auth/google', { credential: response.credential });
-        currentUser = data.user;
-        closeAuthModal();
+        currentUser = data.user; closeAuthModal();
         const runAfter = currentUser.profileComplete && typeof pendingAuthAction === 'function' ? pendingAuthAction : null;
         if (runAfter) pendingAuthAction = null;
-        reconnectSocketForAuth(runAfter);
-        syncAuthUI();
+        reconnectSocketForAuth(runAfter); syncAuthUI();
+        if (currentUser.profileComplete) loadWallet();
       } catch (err) {
         setFormMsg($('authModal').classList.contains('show') ? $('modalLoginMsg') : $('profileLoginMsg'), err.message, 'error');
       }
     }
-
     function renderGoogleButtons() {
       const notes = [$('googleConfigNoteProfile'), $('googleConfigNoteAuth')];
       const targets = [$('googleSignInBtnProfile'), $('googleSignInBtnAuth')];
@@ -854,14 +1323,22 @@
         window.google.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'pill', width: 280 });
       });
     }
-
     async function bootstrapAuth() {
       try {
-        const [cRes, mRes] = await Promise.all([fetch('/api/config', { credentials: 'same-origin' }), fetch('/api/me', { credentials: 'same-origin' })]);
-        googleClientId = (await cRes.json()).googleClientId || '';
+        const [cRes, mRes] = await Promise.all([
+          fetch('/api/config', { credentials: 'same-origin' }),
+          fetch('/api/me', { credentials: 'same-origin' })
+        ]);
+        const cfg = await cRes.json();
+        googleClientId = cfg.googleClientId || '';
+        if (typeof cfg.commissionPercent === 'number') commissionPercent = cfg.commissionPercent;
+        intasendReady = Boolean(cfg.intasendReady);
+        intasendMode = cfg.intasendMode || 'sandbox';
+        if (cfg.limits) walletLimits = { ...walletLimits, ...cfg.limits };
         currentUser = (await mRes.json()).user || null;
       } catch (e) {}
-      syncAuthUI(); renderGoogleButtons();
+      updateFeeLabels(); syncWalletConfigUI(); syncAuthUI(); renderGoogleButtons();
+      if (currentUser && currentUser.profileComplete) loadWallet();
     }
     $('googleGsiScript').addEventListener('load', renderGoogleButtons);
 
@@ -872,8 +1349,7 @@
         currentUser = data.user; closeAuthModal();
         const runAfter = typeof pendingAuthAction === 'function' ? pendingAuthAction : null;
         pendingAuthAction = null;
-        reconnectSocketForAuth(runAfter);
-        syncAuthUI();
+        reconnectSocketForAuth(runAfter); syncAuthUI(); loadWallet();
       } catch (err) { setFormMsg(msgEl, err.message, 'error'); }
     }
     $('profileLoginForm').addEventListener('submit', (e) => { e.preventDefault(); loginWithPassword($('profileLoginUsername').value, $('profileLoginPassword').value, $('profileLoginMsg')); });
@@ -887,16 +1363,16 @@
         currentUser = data.user; $('setupPasswordInput').value = ''; $('setupConfirmPasswordInput').value = '';
         const runAfter = typeof pendingAuthAction === 'function' ? pendingAuthAction : null;
         pendingAuthAction = null;
-        reconnectSocketForAuth(runAfter);
-        syncAuthUI();
+        reconnectSocketForAuth(runAfter); syncAuthUI(); loadWallet();
       } catch (err) { setFormMsg($('setupMsg'), err.message, 'error'); }
     });
-
     async function handleSignOut() {
       try { await apiPost('/api/auth/logout', {}); } catch (e) {}
+      stopDepositPolling(); activeDepositId = null; walletData = { deposits: [], withdrawals: [], ledger: [] };
+      $('depositLiveBox').className = 'stk-live-box';
+      ['depositPhoneInput','withdrawPhoneInput','depositAmountInput','withdrawAmountInput','setupUsernameInput','setupPasswordInput','setupConfirmPasswordInput','setupMpesaInput'].forEach((id) => { $(id).value = ''; });
+      ['depositMsg','withdrawMsg','usernameMsg','passwordMsg','mpesaMsg'].forEach((id) => setFormMsg($(id), ''));
       currentUser = null; pendingAuthAction = null;
-      ['setupUsernameInput','setupPasswordInput','setupConfirmPasswordInput','setupMpesaInput'].forEach((id) => $(id).value = '');
-      setFormMsg($('usernameMsg'), ''); setFormMsg($('passwordMsg'), ''); setFormMsg($('mpesaMsg'), '');
       updateBalanceUI(0, 'KES'); reconnectSocketForAuth(); syncAuthUI();
     }
     $('signOutBtn').addEventListener('click', handleSignOut);
@@ -906,26 +1382,23 @@
       e.preventDefault(); setFormMsg($('usernameMsg'), '');
       try {
         const data = await apiPost('/api/profile/username', { username: $('newUsernameInput').value });
-        currentUser = data.user; syncAuthUI();
-        setFormMsg($('usernameMsg'), `Username updated to @${currentUser.username}.`, 'success');
+        currentUser = data.user; syncAuthUI(); setFormMsg($('usernameMsg'), `Username updated to @${currentUser.username}.`, 'success');
       } catch (err) { setFormMsg($('usernameMsg'), err.message, 'error'); }
     });
-
     $('changePasswordForm').addEventListener('submit', async (e) => {
       e.preventDefault(); setFormMsg($('passwordMsg'), '');
       if ($('newPasswordInput').value !== $('confirmNewPasswordInput').value) { setFormMsg($('passwordMsg'), 'New passwords do not match.', 'error'); return; }
       try {
         const data = await apiPost('/api/profile/password', { currentPassword: $('currentPasswordInput').value, newPassword: $('newPasswordInput').value });
-        ['currentPasswordInput','newPasswordInput','confirmNewPasswordInput'].forEach((id) => $(id).value = '');
+        ['currentPasswordInput','newPasswordInput','confirmNewPasswordInput'].forEach((id) => { $(id).value = ''; });
         setFormMsg($('passwordMsg'), data.message || 'Password updated.', 'success');
       } catch (err) { setFormMsg($('passwordMsg'), err.message, 'error'); }
     });
-
     $('mpesaForm').addEventListener('submit', async (e) => {
       e.preventDefault(); setFormMsg($('mpesaMsg'), '');
       try {
         const data = await apiPost('/api/profile/mpesa', { mpesaNumber: $('mpesaInput').value });
-        currentUser = data.user; syncAuthUI();
+        currentUser = data.user; syncAuthUI(); syncPhoneInputs(currentUser.mpesaNumber, true);
         const shown = formatDisplayMpesa(currentUser.mpesaNumber);
         setFormMsg($('mpesaMsg'), shown ? `M-Pesa number ${shown} saved.` : 'M-Pesa number removed.', 'success');
       } catch (err) { setFormMsg($('mpesaMsg'), err.message, 'error'); }
@@ -949,39 +1422,31 @@
 
     /* Lobby & Navigation */
     function switchTab(tab) {
-      $('tabHome').classList.toggle('active', tab === 'home');
-      $('tabProfile').classList.toggle('active', tab === 'profile');
-      $('tabInstant').classList.toggle('active', tab === 'instant');
-      $('tabHome').setAttribute('aria-selected', String(tab === 'home'));
-      $('tabProfile').setAttribute('aria-selected', String(tab === 'profile'));
-      $('tabInstant').setAttribute('aria-selected', String(tab === 'instant'));
-      $('homeSection').style.display = tab === 'home' ? 'block' : 'none';
-      $('profileSection').style.display = tab === 'profile' ? 'block' : 'none';
-      $('instantSection').style.display = tab === 'instant' ? 'block' : 'none';
+      activeTab = tab;
+      ['Home','Profile','Wallet','Instant'].forEach((name) => {
+        const key = name.toLowerCase(), el = $(`tab${name}`);
+        el.classList.toggle('active', tab === key); el.setAttribute('aria-selected', String(tab === key));
+        $(`${key}Section`).style.display = tab === key ? 'block' : 'none';
+      });
       if (tab === 'profile') renderGoogleButtons();
+      if (tab === 'wallet' && currentUser && currentUser.profileComplete) loadWallet();
     }
-    $('tabHome').addEventListener('click', () => switchTab('home'));
-    $('tabProfile').addEventListener('click', () => switchTab('profile'));
-    $('tabInstant').addEventListener('click', () => switchTab('instant'));
+    ['Home','Profile','Wallet','Instant'].forEach((name) => $(`tab${name}`).addEventListener('click', () => switchTab(name.toLowerCase())));
 
     function updateFeeLabels() {
-      const w2 = calcWin(selectedFee, 2).toLocaleString('en-KE');
-      const w4 = calcWin(selectedFee, 4).toLocaleString('en-KE');
-      $('cta2Text').textContent = `Browse Matches • Win KES ${w2}`;
-      $('cta4Text').textContent = `Browse Matches • Win KES ${w4}`;
+      $('cta2Text').textContent = `Browse Matches • Win KES ${calcWin(selectedFee, 2).toLocaleString('en-KE')}`;
+      $('cta4Text').textContent = `Browse Matches • Win KES ${calcWin(selectedFee, 4).toLocaleString('en-KE')}`;
       const hf = Number($('hostFeeSelect').value || selectedFee);
       $('host2Btn').textContent = `+ Host 2P • Win KES ${calcWin(hf, 2).toLocaleString('en-KE')}`;
       $('host4Btn').textContent = `+ Host 4P • Win KES ${calcWin(hf, 4).toLocaleString('en-KE')}`;
     }
     $('feeRow').addEventListener('click', (e) => {
-      const pill = e.target.closest('.fee-pill');
-      if (!pill) return;
+      const pill = e.target.closest('.fee-pill'); if (!pill) return;
       selectedFee = Number(pill.dataset.fee);
       document.querySelectorAll('.fee-pill').forEach((p) => p.classList.toggle('active', p === pill));
-      $('hostFeeSelect').value = String(selectedFee);
-      updateFeeLabels(); renderOpenMatches();
+      $('hostFeeSelect').value = String(selectedFee); updateFeeLabels(); renderOpenMatches();
     });
-    $('hostFeeSelect').addEventListener('change', () => { updateFeeLabels(); });
+    $('hostFeeSelect').addEventListener('change', updateFeeLabels);
 
     function setInstantFilter(filter) {
       instantModeFilter = filter;
@@ -999,32 +1464,21 @@
     $('filter2Btn').addEventListener('click', () => setInstantFilter('2'));
     $('filter4Btn').addEventListener('click', () => setInstantFilter('4'));
 
-    function startHostMatch(mode, fee) {
+    const startHostMatch = (mode, fee) => {
       const run = () => { unlockAudio(); socket.emit('createMatch', { mode, fee }); };
-      if (!requireAuth(run, 'Sign in with Google to host a match.')) return;
-      run();
-    }
-    function joinOpenMatch(roomId) {
+      if (requireAuth(run, 'Sign in with Google to host a match.')) run();
+    };
+    const joinOpenMatch = (roomId) => {
       const run = () => { unlockAudio(); socket.emit('joinRoom', { roomId }); };
-      if (!requireAuth(run, 'Sign in with Google to join a match.')) return;
-      run();
-    }
-    $('play2Btn').addEventListener('click', () => {
-      const run = () => { setInstantFilter('2'); switchTab('instant'); };
-      if (!requireAuth(run, 'Sign in with Google to start playing 2 Player Mode.')) return;
-      run();
-    });
-    $('play4Btn').addEventListener('click', () => {
-      const run = () => { setInstantFilter('4'); switchTab('instant'); };
-      if (!requireAuth(run, 'Sign in with Google to start playing 4 Player Mode.')) return;
-      run();
-    });
+      if (requireAuth(run, 'Sign in with Google to join a match.')) run();
+    };
+    $('play2Btn').addEventListener('click', () => { const run = () => { setInstantFilter('2'); switchTab('instant'); }; if (requireAuth(run, 'Sign in with Google to start playing 2 Player Mode.')) run(); });
+    $('play4Btn').addEventListener('click', () => { const run = () => { setInstantFilter('4'); switchTab('instant'); }; if (requireAuth(run, 'Sign in with Google to start playing 4 Player Mode.')) run(); });
     $('host2Btn').addEventListener('click', () => startHostMatch(2, Number($('hostFeeSelect').value || selectedFee)));
     $('host4Btn').addEventListener('click', () => startHostMatch(4, Number($('hostFeeSelect').value || selectedFee)));
 
     function renderMatchGroup(listEl, countEl, matches, mode) {
-      countEl.textContent = `${matches.length} open`;
-      listEl.innerHTML = '';
+      countEl.textContent = `${matches.length} open`; listEl.innerHTML = '';
       if (!matches.length) {
         const empty = document.createElement('div'); empty.className = 'empty-matches';
         empty.textContent = `No open ${mode}-player tables waiting right now.`;
@@ -1034,8 +1488,7 @@
         empty.appendChild(btn); listEl.appendChild(empty); return;
       }
       matches.forEach((m) => {
-        const card = document.createElement('button');
-        card.type = 'button';
+        const card = document.createElement('button'); card.type = 'button';
         card.className = m.fee === selectedFee ? 'match-card stake-match' : 'match-card';
         const info = document.createElement('div'); info.className = 'match-info';
         const players = document.createElement('div'); players.className = 'match-players';
@@ -1045,37 +1498,34 @@
           chip.append(dot, document.createTextNode(p.name)); players.appendChild(chip);
         });
         const meta = document.createElement('div'); meta.className = 'match-meta';
-        meta.innerHTML = `<span class="status-tag">${m.playersCount}/${m.maxPlayers} waiting</span><span>• Win KES ${m.winAmount.toLocaleString('en-KE')}</span>${m.fee === selectedFee ? '<span class="stake-match-tag">Your stake</span>' : ''}`;
+        const s1 = document.createElement('span'); s1.className = 'status-tag'; s1.textContent = `${m.playersCount}/${m.maxPlayers} waiting`;
+        const s2 = document.createElement('span'); s2.textContent = `• Win KES ${Number(m.winAmount).toLocaleString('en-KE')}`;
+        meta.append(s1, s2);
+        if (m.fee === selectedFee) { const st = document.createElement('span'); st.className = 'stake-match-tag'; st.textContent = 'Your stake'; meta.appendChild(st); }
         info.append(players, meta);
         const right = document.createElement('div'); right.className = 'stake-btn';
-        right.innerHTML = `<span class="stake-amount">KES ${m.fee.toLocaleString('en-KE')}</span><span class="stake-action">Play Now</span>`;
-        card.append(info, right);
+        const amt = document.createElement('span'); amt.className = 'stake-amount'; amt.textContent = `KES ${Number(m.fee).toLocaleString('en-KE')}`;
+        const act = document.createElement('span'); act.className = 'stake-action'; act.textContent = 'Play Now';
+        right.append(amt, act); card.append(info, right);
         card.addEventListener('click', () => joinOpenMatch(m.roomId));
         listEl.appendChild(card);
       });
     }
-
     function renderOpenMatches() {
-      const two = latestOpenMatches.twoPlayer || [];
-      const four = latestOpenMatches.fourPlayer || [];
-      const total = two.length + four.length;
-      const badge = $('instantCountBadge');
-      badge.textContent = String(total); badge.classList.toggle('live', total > 0);
-      $('filterAllBtn').textContent = `All (${total})`;
-      $('filter2Btn').textContent = `2 Player (${two.length})`;
-      $('filter4Btn').textContent = `4 Player (${four.length})`;
+      const two = latestOpenMatches.twoPlayer || [], four = latestOpenMatches.fourPlayer || [], total = two.length + four.length;
+      const badge = $('instantCountBadge'); badge.textContent = String(total); badge.classList.toggle('live', total > 0);
+      $('filterAllBtn').textContent = `All (${total})`; $('filter2Btn').textContent = `2 Player (${two.length})`; $('filter4Btn').textContent = `4 Player (${four.length})`;
       renderMatchGroup($('open2List'), $('open2Count'), two, 2);
       renderMatchGroup($('open4List'), $('open4Count'), four, 4);
     }
 
-    /* Board Rendering & Rotation */
+    /* Board Rendering & Animations */
     function getLogicalFromVisual(vr, vc) {
       if (myColor === 'Red') return [vc, 14 - vr];
       if (myColor === 'Green') return [14 - vr, 14 - vc];
       if (myColor === 'Yellow') return [14 - vc, vr];
       return [vr, vc];
     }
-
     function getCellClass(r, c) {
       if (r < 6 && c < 6) return 'red';
       if (r < 6 && c > 8) return 'green';
@@ -1092,15 +1542,13 @@
       if (r === 13 && c === 6) return 'blue';
       return SAFE_CELLS.has(`${r}-${c}`) ? 'safe' : 'white';
     }
-
     function buildBoard() {
       const board = $('board'); board.innerHTML = '';
       for (let vr = 0; vr < 15; vr++) {
         for (let vc = 0; vc < 15; vc++) {
           const [r, c] = getLogicalFromVisual(vr, vc);
           const cell = document.createElement('div');
-          cell.className = `cell ${getCellClass(r, c)}`;
-          cell.id = `cell-${r}-${c}`;
+          cell.className = `cell ${getCellClass(r, c)}`; cell.id = `cell-${r}-${c}`;
           if (SAFE_CELLS.has(`${r}-${c}`) || (r === 7 && c === 7)) {
             const star = document.createElement('span'); star.className = 'star-mark'; star.textContent = '★';
             cell.appendChild(star);
@@ -1109,33 +1557,27 @@
         }
       }
     }
-
     function renderCornerLabels(state) {
       const layer = $('cornerLabels'); layer.innerHTML = '';
       const map = CORNER_ORDER[myColor] || CORNER_ORDER.Blue;
       const allowed = new Set((state && state.colors) || (myMode === 4 ? ALL_COLORS : ['Red', 'Yellow']));
       const names = (state && state.playerNames) || {};
       ['tl','tr','br','bl'].forEach((pos) => {
-        const color = map[pos];
-        if (!allowed.has(color)) return;
+        const color = map[pos]; if (!allowed.has(color)) return;
         const slot = document.createElement('div'); slot.className = `corner-slot pos-${pos}`;
-        const pill = document.createElement('span');
-        const isMe = color === myColor;
+        const pill = document.createElement('span'); const isMe = color === myColor;
         pill.className = isMe ? 'corner-pill is-me' : 'corner-pill';
         pill.textContent = isMe ? (names[color] ? `${names[color]} (You)` : 'You') : (names[color] || 'Waiting...');
         slot.appendChild(pill); layer.appendChild(slot);
       });
     }
-
     function buildOpponentDice(colors) {
       const layer = $('opponentDiceLayer'); layer.innerHTML = ''; opponentDiceEls = {};
       const allowed = new Set(colors || (myMode === 4 ? ALL_COLORS : ['Red', 'Yellow']));
       const map = CORNER_ORDER[myColor] || CORNER_ORDER.Blue;
       ['tl','tr','br'].forEach((pos) => {
-        const color = map[pos];
-        if (!color || color === myColor || !allowed.has(color)) return;
-        const box = document.createElement('div');
-        box.className = `opp-dice-box pos-${pos} color-${color.toLowerCase()}`;
+        const color = map[pos]; if (!color || color === myColor || !allowed.has(color)) return;
+        const box = document.createElement('div'); box.className = `opp-dice-box pos-${pos} color-${color.toLowerCase()}`;
         const stage = document.createElement('span'); stage.className = 'opp-dice-stage';
         const cube = document.createElement('span'); cube.className = 'opp-dice-cube';
         cube.innerHTML = buildDiceFacesMarkup(); cube.style.transform = DICE_ROT[opponentLastRolls[color] || 1];
@@ -1143,7 +1585,6 @@
         opponentDiceEls[color] = { box, stage, cube };
       });
     }
-
     function updateOpponentDiceUI(state) {
       const activeSet = new Set(state.activeColors || []);
       const live = Boolean(state.started && !state.countdownDeadline && !state.gameOver && activeSet.size >= 2);
@@ -1157,7 +1598,6 @@
         e.box.classList.toggle('is-rolling', rolling);
       });
     }
-
     function renderTokens(tokens, movableIndices, canPick, hiddenKeys = new Set()) {
       document.querySelectorAll('.cell').forEach((cell) => {
         cell.classList.remove('multi', 'crowded');
@@ -1165,25 +1605,20 @@
       });
       const buckets = {};
       ALL_COLORS.forEach((color) => {
-        const list = tokens[color];
-        if (!Array.isArray(list)) return;
+        const list = tokens[color]; if (!Array.isArray(list)) return;
         list.forEach((pos, idx) => {
-          const key = `${color}-${idx}`;
-          if (hiddenKeys.has(key)) return;
+          if (hiddenKeys.has(`${color}-${idx}`)) return;
           const [r, c] = pos === -1 ? YARD_SPOTS[color][idx] : PATHS[color][pos];
-          const ck = `${r}-${c}`;
-          if (!buckets[ck]) buckets[ck] = [];
+          const ck = `${r}-${c}`; if (!buckets[ck]) buckets[ck] = [];
           buckets[ck].push({ color, idx });
         });
       });
       Object.entries(buckets).forEach(([ck, items]) => {
-        const cell = $(`cell-${ck}`);
-        if (!cell) return;
+        const cell = $(`cell-${ck}`); if (!cell) return;
         if (items.length >= 2) cell.classList.add('multi');
         if (items.length >= 4) cell.classList.add('crowded');
         items.forEach(({ color, idx }) => {
-          const el = document.createElement('div');
-          el.className = `token ${color.toLowerCase()}-token`;
+          const el = document.createElement('div'); el.className = `token ${color.toLowerCase()}-token`;
           if (canPick && color === myColor && movableIndices.includes(idx)) {
             el.classList.add('movable');
             el.addEventListener('click', () => { unlockAudio(); socket.emit('moveToken', idx); });
@@ -1192,20 +1627,15 @@
         });
       });
     }
-
-    /* Animations */
     function getCellCenter(r, c) {
-      const cell = $(`cell-${r}-${c}`);
-      const lr = $('tokenAnimLayer').getBoundingClientRect();
+      const cell = $(`cell-${r}-${c}`), lr = $('tokenAnimLayer').getBoundingClientRect();
       if (!cell || !lr.width) return null;
       const cr = cell.getBoundingClientRect();
       return { x: cr.left - lr.left + cr.width / 2, y: cr.top - lr.top + cr.height / 2, size: Math.min(cr.width, cr.height) };
     }
     function spawnRing(coord, cls) {
-      const c = getCellCenter(coord[0], coord[1]);
-      if (!c) return;
-      const ring = document.createElement('div');
-      ring.className = `effect-ring ${cls}`;
+      const c = getCellCenter(coord[0], coord[1]); if (!c) return;
+      const ring = document.createElement('div'); ring.className = `effect-ring ${cls}`;
       ring.style.left = `${c.x}px`; ring.style.top = `${c.y}px`;
       ring.style.width = `${c.size * 0.92}px`; ring.style.height = `${c.size * 0.92}px`;
       $('tokenAnimLayer').appendChild(ring);
@@ -1249,22 +1679,15 @@
     }
     function runAnimPlan(plan, onComplete) {
       cancelAnimations();
-      const mySeq = ++animSeq;
-      const anim = { startTimer: null, rafId: null };
-      activeAnim = anim;
+      const mySeq = ++animSeq, anim = { startTimer: null, rafId: null }; activeAnim = anim;
       const mover = plan.movers[0];
       if (!mover) { activeAnim = null; onComplete(); return; }
-
-      const totalMoverMs = mover.segs.reduce((s, g) => s + g.dur, 0);
-      const layer = $('tokenAnimLayer');
-      const flying = document.createElement('div');
-      flying.className = `flying-token ${mover.color.toLowerCase()}-token`;
+      const totalMoverMs = mover.segs.reduce((s, g) => s + g.dur, 0), layer = $('tokenAnimLayer');
+      const flying = document.createElement('div'); flying.className = `flying-token ${mover.color.toLowerCase()}-token`;
       layer.appendChild(flying);
-
       let startedAt = null, lastSeg = -1;
       function placeEl(el, x, y, size, scale = 1) {
-        const d = size * 0.72;
-        el.style.width = `${d}px`; el.style.height = `${d}px`;
+        const d = size * 0.72; el.style.width = `${d}px`; el.style.height = `${d}px`;
         el.style.transform = `translate(${x - d / 2}px, ${y - d / 2}px) scale(${scale})`;
       }
       function stepMover(now) {
@@ -1274,10 +1697,7 @@
         let acc = 0, sIdx = 0;
         while (sIdx < mover.segs.length - 1 && elapsed >= acc + mover.segs[sIdx].dur) { acc += mover.segs[sIdx].dur; sIdx++; }
         const seg = mover.segs[sIdx];
-        if (sIdx !== lastSeg) {
-          lastSeg = sIdx;
-          if (seg.exit) playYardExitSound(); else playHopSound(sIdx);
-        }
+        if (sIdx !== lastSeg) { lastSeg = sIdx; seg.exit ? playYardExitSound() : playHopSound(sIdx); }
         const t = Math.min(1, Math.max(0, (elapsed - acc) / seg.dur));
         const a = getCellCenter(seg.from[0], seg.from[1]), b = getCellCenter(seg.to[0], seg.to[1]);
         if (a && b) {
@@ -1285,32 +1705,27 @@
           placeEl(flying, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - arc, a.size, 1 + Math.sin(Math.PI * t) * 0.14);
         }
         if (elapsed < totalMoverMs) { anim.rafId = requestAnimationFrame(stepMover); return; }
-
         flying.remove();
         const landCoord = mover.segs[mover.segs.length - 1].to;
         if (mover.reachedHome) { spawnRing(landCoord, 'home-ring'); playHomeSound(); }
         else if (plan.captures.length) { spawnRing(landCoord, 'capture-ring'); playCaptureSound(); }
         else spawnRing(landCoord, 'landing-ring');
-
         if (!plan.captures.length) { activeAnim = null; onComplete(); return; }
         const capEls = plan.captures.map((cap) => {
-          const el = document.createElement('div');
-          el.className = `flying-token ${cap.color.toLowerCase()}-token captured-fly`;
+          const el = document.createElement('div'); el.className = `flying-token ${cap.color.toLowerCase()}-token captured-fly`;
           layer.appendChild(el); return { cap, el };
         });
         let capStart = null;
         function stepCap(tNow) {
           if (mySeq !== animSeq) return;
           if (!capStart) capStart = tNow;
-          const t = Math.min(1, (tNow - capStart) / CAPTURE_RETURN_MS);
-          const e = 1 - Math.pow(1 - t, 3);
+          const t = Math.min(1, (tNow - capStart) / CAPTURE_RETURN_MS), e = 1 - Math.pow(1 - t, 3);
           capEls.forEach(({ cap, el }) => {
             const a = getCellCenter(cap.from[0], cap.from[1]), b = getCellCenter(cap.to[0], cap.to[1]);
             if (a && b) placeEl(el, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e - Math.sin(Math.PI * t) * a.size * 0.6, a.size, 1);
           });
           if (t < 1) { anim.rafId = requestAnimationFrame(stepCap); return; }
-          capEls.forEach(({ el }) => el.remove());
-          activeAnim = null; onComplete();
+          capEls.forEach(({ el }) => el.remove()); activeAnim = null; onComplete();
         }
         anim.rafId = requestAnimationFrame(stepCap);
       }
@@ -1319,8 +1734,7 @@
 
     function hideThreeSixesBanner() {
       if (threeSixesTimer) { clearTimeout(threeSixesTimer); threeSixesTimer = null; }
-      $('threeSixesBanner').classList.remove('show');
-      $('turnInfo').classList.remove('penalty');
+      $('threeSixesBanner').classList.remove('show'); $('turnInfo').classList.remove('penalty');
     }
     function showThreeSixesBanner(color, names) {
       hideThreeSixesBanner();
@@ -1329,12 +1743,10 @@
         : `${(names && names[color]) || color} (${color}) rolled three 6s — turn skipped!`;
       $('turnInfo').classList.add('penalty');
       const b = $('threeSixesBanner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-      playBuzzerSound();
-      threeSixesTimer = setTimeout(hideThreeSixesBanner, 2850);
+      playBuzzerSound(); threeSixesTimer = setTimeout(hideThreeSixesBanner, 2850);
     }
 
     function commitStateUI(state, animateTokens = false) {
-      latestAppliedState = state;
       serverClockOffset = (state.serverTime || Date.now()) - Date.now();
       currentMatchStarted = Boolean(state.started);
       currentActiveCount = (state.activeColors || []).length;
@@ -1343,8 +1755,7 @@
       currentCountdownDeadline = state.countdownDeadline || null;
       currentStartSeq = state.startSeq || 0;
 
-      const allowed = new Set(state.colors || []);
-      const activeSet = new Set(state.activeColors || []);
+      const allowed = new Set(state.colors || []), activeSet = new Set(state.activeColors || []);
       ALL_COLORS.forEach((c) => {
         const seat = $(`seat-${c}`);
         seat.classList.toggle('hidden', !allowed.has(c));
@@ -1353,12 +1764,11 @@
         $(`seatLabel-${c}`).textContent = state.playerNames[c] || c;
       });
       renderCornerLabels(state);
-
       $('turnInfo').textContent = state.message || '';
+
       const isMyTurn = state.started && !state.countdownDeadline && !state.gameOver && activeSet.size >= 2 && state.currentTurn === myColor;
       const canRoll = isMyTurn && state.pendingRoll === null && !isDiceRolling;
       const canPick = isMyTurn && state.pendingRoll !== null && state.movableIndices.length > 0 && !isDiceRolling;
-
       const rollBtn = $('rollBtn'), hint = $('diceHint');
       rollBtn.disabled = !canRoll;
       rollBtn.classList.toggle('can-roll', canRoll);
@@ -1367,18 +1777,13 @@
       else if (canRoll) { hint.textContent = 'Tap to roll'; hint.className = 'dice-hint ready'; }
       else if (canPick) { hint.textContent = `Rolled ${state.pendingRoll} — pick token`; hint.className = 'dice-hint ready'; }
       else { hint.textContent = state.started ? 'Wait...' : 'Waiting...'; hint.className = 'dice-hint'; }
-
       updateOpponentDiceUI(state);
 
       if (animateTokens && previousTokens) {
         const plan = buildAnimPlan(previousTokens, state.tokens, state.colors);
         if (plan.movers.length) {
-          const hidden = new Set([...plan.movers, ...plan.captures].map((x) => x.key));
-          renderTokens(previousTokens, [], false, hidden);
-          runAnimPlan(plan, () => {
-            previousTokens = cloneTokens(state.tokens);
-            renderTokens(state.tokens, state.movableIndices, canPick);
-          });
+          renderTokens(previousTokens, [], false, new Set([...plan.movers, ...plan.captures].map((x) => x.key)));
+          runAnimPlan(plan, () => { previousTokens = cloneTokens(state.tokens); renderTokens(state.tokens, state.movableIndices, canPick); });
           return;
         }
       }
@@ -1389,55 +1794,44 @@
     function applyState(state) {
       if (!inRoom) return;
       if (lastSeenRollSeq === null) {
-        lastSeenRollSeq = state.rollSeq || 0;
-        lastSeenThreeSixesSeq = state.threeSixesSeq || 0;
+        lastSeenRollSeq = state.rollSeq || 0; lastSeenThreeSixesSeq = state.threeSixesSeq || 0;
         commitStateUI(state, false); return;
       }
-
       if (isDiceRolling) { pendingStateUpdate = state; return; }
-
       if ((state.rollSeq || 0) > lastSeenRollSeq && state.lastRolledBy) {
         lastSeenRollSeq = state.rollSeq;
-        const roller = state.lastRolledBy;
-        const face = state.lastRoll || 1;
-        isDiceRolling = true;
-        activeRollingColor = roller;
-        pendingStateUpdate = state;
-
-        const isMe = roller === myColor;
+        const roller = state.lastRolledBy, face = state.lastRoll || 1, isMe = roller === myColor;
+        isDiceRolling = true; activeRollingColor = roller; pendingStateUpdate = state;
         const stage = isMe ? $('diceStage') : (opponentDiceEls[roller] && opponentDiceEls[roller].stage);
         const cube = isMe ? $('diceCube') : (opponentDiceEls[roller] && opponentDiceEls[roller].cube);
-        if (isMe) { $('rollBtn').disabled = true; $('rollBtn').classList.add('is-rolling'); $('rollBtn').classList.remove('can-roll'); $('diceHint').textContent = 'Rolling...'; $('diceHint').className = 'dice-hint rolling'; }
-        else if (opponentDiceEls[roller]) opponentDiceEls[roller].box.classList.add('is-rolling');
-
+        if (isMe) {
+          $('rollBtn').disabled = true; $('rollBtn').classList.add('is-rolling'); $('rollBtn').classList.remove('can-roll');
+          $('diceHint').textContent = 'Rolling...'; $('diceHint').className = 'dice-hint rolling';
+        } else if (opponentDiceEls[roller]) opponentDiceEls[roller].box.classList.add('is-rolling');
         if (stage && cube) { stage.classList.remove('landed'); stage.classList.add('rolling'); cube.classList.add('rolling'); }
         playDiceRollSound();
-
         if (rollFinishTimer) clearTimeout(rollFinishTimer);
         rollFinishTimer = setTimeout(() => {
-          rollFinishTimer = null;
-          isDiceRolling = false; activeRollingColor = null;
+          rollFinishTimer = null; isDiceRolling = false; activeRollingColor = null;
           if (isMe) { myLastRoll = face; $('rollBtn').classList.remove('is-rolling'); }
           else { opponentLastRolls[roller] = face; if (opponentDiceEls[roller]) opponentDiceEls[roller].box.classList.remove('is-rolling'); }
           if (stage && cube) {
-            cube.classList.remove('rolling'); stage.classList.remove('rolling');
-            cube.style.transform = DICE_ROT[face];
+            cube.classList.remove('rolling'); stage.classList.remove('rolling'); cube.style.transform = DICE_ROT[face];
             void stage.offsetWidth; stage.classList.add('landed');
             if (landedPopTimer) clearTimeout(landedPopTimer);
             landedPopTimer = setTimeout(() => stage.classList.remove('landed'), 260);
           }
           playDiceLandSound();
           const next = pendingStateUpdate || state; pendingStateUpdate = null;
-          const gotThree = (next.threeSixesSeq || 0) > (lastSeenThreeSixesSeq || 0);
-          if (gotThree) { lastSeenThreeSixesSeq = next.threeSixesSeq; showThreeSixesBanner(next.threeSixesBy, next.playerNames); }
+          if ((next.threeSixesSeq || 0) > (lastSeenThreeSixesSeq || 0)) {
+            lastSeenThreeSixesSeq = next.threeSixesSeq; showThreeSixesBanner(next.threeSixesBy, next.playerNames);
+          }
           commitStateUI(next, false);
         }, ROLL_ANIM_MS);
         return;
       }
-
       if ((state.threeSixesSeq || 0) > (lastSeenThreeSixesSeq || 0)) {
-        lastSeenThreeSixesSeq = state.threeSixesSeq;
-        showThreeSixesBanner(state.threeSixesBy, state.playerNames);
+        lastSeenThreeSixesSeq = state.threeSixesSeq; showThreeSixesBanner(state.threeSixesBy, state.playerNames);
       }
       commitStateUI(state, true);
     }
@@ -1447,20 +1841,16 @@
       unlockAudio(); socket.emit('rollDice');
     });
 
-    /* Bar-Only Timer & 3s Start Countdown Loop */
     setInterval(() => {
       if (!inRoom) return;
-      const nowServer = Date.now() + serverClockOffset;
-      const ov = $('countdownOverlay');
-
+      const nowServer = Date.now() + serverClockOffset, ov = $('countdownOverlay');
       if (currentCountdownDeadline) {
         const msLeft = currentCountdownDeadline - nowServer;
         if (msLeft > 0) {
           const secs = Math.ceil(msLeft / 1000);
           ov.classList.remove('go-flash'); ov.classList.add('show');
           $('countdownLabel').textContent = 'GAME READY!';
-          $('countdownNumber').classList.remove('go');
-          $('countdownNumber').textContent = String(secs);
+          $('countdownNumber').classList.remove('go'); $('countdownNumber').textContent = String(secs);
           $('countdownSub').textContent = 'Starting match...';
           const key = `${currentStartSeq}-${secs}`;
           if (key !== lastCountdownTickKey) {
@@ -1471,19 +1861,18 @@
           $('timerFill').style.width = '0%'; return;
         }
       }
-
       const fill = $('timerFill');
-      if (!currentMatchStarted || !currentDeadline || currentActiveCount < 2) {
-        fill.style.width = '0%'; fill.className = ''; return;
-      }
+      if (!currentMatchStarted || !currentDeadline || currentActiveCount < 2) { fill.style.width = '0%'; fill.className = ''; return; }
       const leftMs = Math.max(0, currentDeadline - nowServer);
-      const pct = Math.min(100, (leftMs / TURN_DURATION_MS) * 100);
-      fill.style.width = `${pct}%`;
+      fill.style.width = `${Math.min(100, (leftMs / TURN_DURATION_MS) * 100)}%`;
       fill.className = leftMs <= 3500 ? 'urgent' : leftMs <= 6500 ? 'warning' : '';
       const secsLeft = Math.ceil(leftMs / 1000);
       if (secsLeft >= 1 && secsLeft <= 3) {
         const wk = `${currentDeadline}-${secsLeft}`;
-        if (wk !== lastTimerWarnKey) { lastTimerWarnKey = wk; playTone(currentTurnColor === myColor ? 740 : 450, 0.08, 0, currentTurnColor === myColor ? 0.16 : 0.07, currentTurnColor === myColor ? 'square' : 'triangle'); }
+        if (wk !== lastTimerWarnKey) {
+          lastTimerWarnKey = wk;
+          playTone(currentTurnColor === myColor ? 740 : 450, 0.08, 0, currentTurnColor === myColor ? 0.16 : 0.07, currentTurnColor === myColor ? 'square' : 'triangle');
+        }
       }
     }, 100);
 
@@ -1495,11 +1884,9 @@
       lastSeenRollSeq = null; lastSeenThreeSixesSeq = null; previousTokens = null; pendingStateUpdate = null;
       currentCountdownDeadline = null; currentDeadline = null; currentMatchStarted = false;
       $('countdownOverlay').classList.remove('show', 'go-flash');
-      $('gameScreen').style.display = 'none';
-      $('lobbyScreen').style.display = 'block';
+      $('gameScreen').style.display = 'none'; $('lobbyScreen').style.display = 'block';
     }
 
-    /* Quit & Result Modals */
     $('quitBtn').addEventListener('click', () => {
       $('quitModalSub').textContent = !currentMatchStarted
         ? 'Leave this waiting table and return to the lobby?'
@@ -1508,12 +1895,32 @@
     });
     $('cancelQuitBtn').addEventListener('click', () => $('quitModal').classList.remove('show'));
     $('confirmQuitBtn').addEventListener('click', () => { $('quitModal').classList.remove('show'); socket.emit('quitGame'); });
-    $('resultOkBtn').addEventListener('click', () => { $('resultModal').classList.remove('show'); returnToLobby(); });
+    $('resultOkBtn').addEventListener('click', () => {
+      $('resultModal').classList.remove('show'); returnToLobby();
+      if (currentUser && currentUser.profileComplete) loadWallet();
+    });
 
     /* Socket Events */
     socket.on('balanceUpdate', ({ balance, currency }) => {
       if (currentUser) currentUser.balance = balance;
       updateBalanceUI(balance, currency || 'KES');
+    });
+    socket.on('walletUpdate', (evt) => {
+      if (!evt) return;
+      if (typeof evt.balance === 'number') { if (currentUser) currentUser.balance = evt.balance; updateBalanceUI(evt.balance, 'KES'); }
+      if (evt.type === 'deposit_completed' && evt.deposit) {
+        if (!activeDepositId || activeDepositId === evt.deposit.id) { stopDepositPolling(); showDepositLiveBox(evt.deposit, false); }
+        showWalletToast(`Deposit of ${formatWholeKes(evt.deposit.amount)} confirmed!`, 'success');
+        playTone(784, 0.14, 0, 0.2); playTone(1046, 0.2, 0.11, 0.2);
+      } else if (evt.type === 'deposit_failed' && evt.deposit) {
+        if (!activeDepositId || activeDepositId === evt.deposit.id) { stopDepositPolling(); showDepositLiveBox(evt.deposit, false); }
+        showWalletToast(`Deposit ${evt.deposit.apiRef} failed or was cancelled.`, 'error');
+      } else if (evt.type === 'withdrawal_approved' && evt.withdrawal) {
+        showWalletToast(`Withdrawal ${evt.withdrawal.shortCode} (${formatWholeKes(evt.withdrawal.amount)}) has been paid!`, 'success');
+      } else if (evt.type === 'withdrawal_rejected' && evt.withdrawal) {
+        showWalletToast(`Withdrawal ${evt.withdrawal.shortCode} rejected — ${formatWholeKes(evt.withdrawal.amount)} refunded to your wallet.`, 'info');
+      }
+      if (currentUser && currentUser.profileComplete) loadWallet();
     });
     socket.on('lobbyStats', ({ totalOnline, twoPlayerOnline, fourPlayerOnline }) => {
       $('totalOnlinePill').textContent = `${totalOnline} online`;
@@ -1521,30 +1928,27 @@
       $('live4Badge').textContent = `${fourPlayerOnline} playing`;
     });
     socket.on('openMatches', (data) => { latestOpenMatches = data || { twoPlayer: [], fourPlayer: [] }; renderOpenMatches(); });
-    socket.on('authRequired', ({ message }) => {
-      if (!currentUser) openAuthModal(message);
-      else syncAuthUI();
+    socket.on('authRequired', ({ message }) => { if (!currentUser) openAuthModal(message); else syncAuthUI(); });
+    socket.on('joinError', ({ message }) => {
+      const msg = message || 'Could not join match.';
+      const needsDeposit = /balance|deposit/i.test(msg);
+      if (activeTab === 'instant') showInstantNotice(msg);
+      if (needsDeposit || activeTab !== 'instant') showLobbyNotice(msg, needsDeposit);
     });
-    socket.on('joinError', ({ message }) => showInstantNotice(message || 'Could not join match.'));
-
     socket.on('assigned', ({ color, roomId, mode, name }) => {
       inRoom = true; myColor = color; myRoomId = roomId; myMode = mode || 2; myName = name || '';
       opponentLastRolls = {}; lastSeenRollSeq = null; lastSeenThreeSixesSeq = null; previousTokens = null;
       $('lobbyScreen').style.display = 'none'; $('gameScreen').style.display = 'flex';
-      buildBoard();
-      buildOpponentDice(myMode === 4 ? ALL_COLORS : ['Red', 'Yellow']);
+      buildBoard(); buildOpponentDice(myMode === 4 ? ALL_COLORS : ['Red', 'Yellow']);
       $('diceCube').style.transform = DICE_ROT[1];
     });
     socket.on('stateUpdate', applyState);
     socket.on('matchStarted', ({ startSeq }) => {
       if (startSeq === lastGoSeq) return;
       lastGoSeq = startSeq;
-      const ov = $('countdownOverlay');
-      ov.classList.add('show', 'go-flash');
-      $('countdownLabel').textContent = 'START!';
-      $('countdownNumber').textContent = 'GO!';
-      $('countdownNumber').classList.add('go');
-      $('countdownSub').textContent = 'Good luck!';
+      const ov = $('countdownOverlay'); ov.classList.add('show', 'go-flash');
+      $('countdownLabel').textContent = 'START!'; $('countdownNumber').textContent = 'GO!';
+      $('countdownNumber').classList.add('go'); $('countdownSub').textContent = 'Good luck!';
       playGoSound();
       if (goFlashTimeout) clearTimeout(goFlashTimeout);
       goFlashTimeout = setTimeout(() => ov.classList.remove('show', 'go-flash'), 650);
@@ -1553,8 +1957,7 @@
     socket.on('matchEnded', ({ result, reason, winAmount, winnerName, quitterName, newBalance }) => {
       if (typeof newBalance === 'number') { if (currentUser) currentUser.balance = newBalance; updateBalanceUI(newBalance, 'KES'); }
       const isWin = result === 'win';
-      const card = $('resultModalCard');
-      card.className = `modal-card ${isWin ? 'win' : 'loss'}`;
+      $('resultModalCard').className = `modal-card ${isWin ? 'win' : 'loss'}`;
       $('resultModalTitle').textContent = isWin ? 'You Won!' : 'Match Over';
       $('resultModalText').textContent = isWin
         ? (reason === 'forfeit' ? `${quitterName} quit the match.` : 'All your tokens reached home!')
@@ -1562,8 +1965,7 @@
       const prize = $('resultModalPrize');
       if (isWin && winAmount > 0) { prize.textContent = `Prize: KES ${Number(winAmount).toLocaleString('en-KE')}`; prize.style.display = 'inline-block'; }
       else prize.style.display = 'none';
-      playResultSound(isWin);
-      $('resultModal').classList.add('show');
+      playResultSound(isWin); $('resultModal').classList.add('show');
     });
 
     updateFeeLabels();
